@@ -71,6 +71,8 @@ export interface Item {
 	data: Record<string, unknown>;
 	notes: string;
 	import_batch: string | null;
+	source?: string | null;
+	source_id?: string | null;
 	created_at: number;
 	updated_at: number;
 }

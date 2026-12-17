@@ -39,6 +39,33 @@
 
 	<section class="card stack">
 		<div class="spread">
+			<h2>Trusted devices</h2>
+			{#if data.trusted.length}<form method="POST" action="?/forgetAll"><button class="btn small">Forget all</button></form>{/if}
+		</div>
+		<p class="muted small">These skip the two-factor code for 30 days from when you trusted them; your password is still needed. Tick “Trust this device” when you enter a code to add one. Changing your password forgets them all.</p>
+		{#if data.trusted.length}
+			<div class="scroll-x">
+				<table class="data">
+					<thead><tr><th>Device</th><th>Trusted until</th><th>Last used</th><th><span class="sr-only">Action</span></th></tr></thead>
+					<tbody>
+						{#each data.trusted as d (d.id_hash)}
+							<tr>
+								<td>{device(d.label)}{#if d.current} <span class="badge have">This device</span>{/if}</td>
+								<td>{when(d.expires_at)}</td>
+								<td>{when(d.last_used)}</td>
+								<td style="text-align: right"><form method="POST" action="?/forget"><input type="hidden" name="id" value={d.id_hash} /><button class="btn small">Forget</button></form></td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<p class="small muted">No trusted devices.</p>
+		{/if}
+	</section>
+
+	<section class="card stack">
+		<div class="spread">
 			<h2>Signed-in devices</h2>
 			<form method="POST" action="?/revokeOthers"><button class="btn small">Sign out all others</button></form>
 		</div>

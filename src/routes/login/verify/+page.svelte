@@ -22,6 +22,7 @@
 		{:else}
 			<input class="input code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required />
 		{/if}
+		<label class="check small"><input type="checkbox" name="remember" /> Trust this device for 30 days (you'll still need your password)</label>
 		<button class="btn primary">Verify and sign in</button>
 	</form>
 	<button class="btn" type="button" onclick={() => (recovery = !recovery)}>

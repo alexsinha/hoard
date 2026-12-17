@@ -1,10 +1,15 @@
 <script lang="ts">
 	import CollectionForm from '$lib/components/CollectionForm.svelte';
 	import { page } from '$app/state';
+	import { groupOptions, groupSpec } from '$lib/grouping';
 	let { data, form } = $props();
 	const c = $derived(data.collection);
 	type Price = { from: string; monthlyFee: number; ticketPrice: number };
 	const regal = $derived((c.settings as { regal?: { prices: Price[] } }).regal);
+	const currentGroup = $derived.by(() => {
+		const spec = groupSpec(c, data.fields);
+		return spec ? (spec.mode === 'value' ? spec.field.key : `${spec.field.key}:${spec.mode}`) : '';
+	});
 	// svelte-ignore state_referenced_locally
 	let prices = $state<Price[]>(regal ? [...regal.prices] : []);
 	const settings = $derived(c.settings as { source?: string; formats?: string[]; follow?: string[] });
@@ -26,6 +31,22 @@
 			error={form?.error}
 		/>
 	{/key}
+
+	<section class="card stack">
+		<h2>Groups</h2>
+		<p class="muted small">Split the list into collapsible sections, each showing how many it holds. For example by year and month for theater visits, or by series for comics.</p>
+		{#if form?.displayError}<p class="error" role="alert">{form.displayError}</p>{/if}
+		{#if form?.displaySaved}<p class="notice" role="status">Saved.</p>{/if}
+		<form method="POST" action="?/display" class="row" style="align-items: flex-end">
+			<div class="field" style="min-width: 280px">
+				<label for="groupBy">Group by</label>
+				<select class="input" id="groupBy" name="groupBy">
+					{#each groupOptions(data.fields) as o (o.value)}<option value={o.value} selected={o.value === currentGroup}>{o.label}</option>{/each}
+				</select>
+			</div>
+			<button class="btn primary">Save</button>
+		</form>
+	</section>
 
 	<section class="card stack">
 		<h2>Lookups and new releases</h2>

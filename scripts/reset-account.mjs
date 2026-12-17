@@ -35,5 +35,10 @@ db.transaction(() => {
 	if (newHash) db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, user.id);
 	db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
 	db.prepare('DELETE FROM login_attempts').run();
+	try {
+		db.prepare('DELETE FROM trusted_devices WHERE user_id = ?').run(user.id);
+	} catch {
+		// Older database without trusted devices.
+	}
 })();
-console.log(`Done. ${user.username} is signed out everywhere${newHash ? ' and has a new password' : ''}. Sign in, then set up two-factor again.`);
+console.log(`Done. ${user.username} is signed out everywhere, no device is trusted any more,${newHash ? ' and has a new password' : ''}. Sign in, then set up two-factor again.`);

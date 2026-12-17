@@ -13,7 +13,7 @@
   <Category>Tools: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <TemplateURL/>
-  <Icon/>
+  <Icon>https://raw.githubusercontent.com/alexsinha/hoard/main/static/icon-512.png</Icon>
   <ExtraParams>--security-opt no-new-privileges:true --cap-drop ALL --memory 1g</ExtraParams>
   <PostArgs/>
   <CPUset/>

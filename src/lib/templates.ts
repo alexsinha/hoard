@@ -9,6 +9,15 @@ export interface Template {
 	fields: { label: string; type: FieldType; options?: string[] }[];
 }
 
+/** Filled in from TMDB by "Fetch posters and details". */
+const MOVIE_DETAILS: Template['fields'] = [
+	{ label: 'Genre', type: 'tags' },
+	{ label: 'Director', type: 'text' },
+	{ label: 'Studio', type: 'text' },
+	{ label: 'Budget', type: 'money' },
+	{ label: 'Revenue', type: 'money' }
+];
+
 /** Starting points for the collections in the spec. Everything can be changed after creating. */
 export const TEMPLATES: Template[] = [
 	{
@@ -16,14 +25,15 @@ export const TEMPLATES: Template[] = [
 		name: 'Theater visits',
 		style: 'log',
 		color: '#8B7BFF',
-		settings: { source: 'tmdb', regal: { prices: [{ from: '2020-01-01', monthlyFee: 25, ticketPrice: 17 }] } },
+		settings: { source: 'tmdb', groupBy: 'date:month', regal: { prices: [{ from: '2020-01-01', monthlyFee: 25, ticketPrice: 17 }] } },
 		fields: [
 			{ label: 'Movie', type: 'text' },
 			{ label: 'Date', type: 'date' },
 			{ label: 'Time', type: 'time' },
 			{ label: 'Rating', type: 'rating' },
 			{ label: 'Comments', type: 'longtext' },
-			{ label: 'Theater', type: 'text' }
+			{ label: 'Theater', type: 'text' },
+			...MOVIE_DETAILS
 		]
 	},
 	{
@@ -36,7 +46,8 @@ export const TEMPLATES: Template[] = [
 			{ label: 'Title', type: 'text' },
 			{ label: 'Format', type: 'select', options: ['4K', 'Blu-ray', 'DVD', 'Digital'] },
 			{ label: 'Edition', type: 'text' },
-			{ label: 'Year', type: 'number' }
+			{ label: 'Year', type: 'number' },
+			...MOVIE_DETAILS
 		]
 	},
 	{
@@ -44,7 +55,7 @@ export const TEMPLATES: Template[] = [
 		name: 'Star Wars comics',
 		style: 'checklist',
 		color: '#7FB2FF',
-		settings: { source: 'metron', formats: ['single'], follow: ['Star Wars'] },
+		settings: { source: 'metron', formats: ['single'], follow: ['Star Wars'], groupBy: 'series' },
 		fields: [
 			{ label: 'Series', type: 'text' },
 			{ label: 'Issue', type: 'number' },
@@ -85,6 +96,7 @@ export const TEMPLATES: Template[] = [
 		name: 'Hard Rock pins',
 		style: 'checklist',
 		color: '#E08AE8',
+		settings: { groupBy: 'country' },
 		fields: [
 			{ label: 'City', type: 'text' },
 			{ label: 'Country', type: 'text' },

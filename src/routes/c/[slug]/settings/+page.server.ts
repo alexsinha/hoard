@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions } from './$types';
-import { deleteCollection, getCollectionBySlug, updateCollection, validateCollection } from '$lib/server/collections';
+import { groupOptions } from '$lib/grouping';
+import { deleteCollection, listFields, getCollectionBySlug, updateCollection, validateCollection } from '$lib/server/collections';
 import { readCollectionPayload } from '$lib/server/forms';
 import { getDb } from '$lib/server/db';
 
@@ -38,6 +39,16 @@ export const actions: Actions = {
 		const settings = { ...c.settings, regal: { prices } };
 		getDb().prepare('UPDATE collections SET settings = ? WHERE id = ?').run(JSON.stringify(settings), c.id);
 		return { pricesSaved: true };
+	},
+	display: async ({ request, params }) => {
+		const c = getCollectionBySlug(params.slug);
+		if (!c) redirect(303, '/');
+		const v = String((await request.formData()).get('groupBy') ?? '');
+		const allowed = groupOptions(listFields(c.id)).map((o) => o.value);
+		if (!allowed.includes(v)) return fail(400, { displayError: 'Pick one of the listed fields.' });
+		const settings = { ...c.settings, groupBy: v };
+		getDb().prepare('UPDATE collections SET settings = ? WHERE id = ?').run(JSON.stringify(settings), c.id);
+		return { displaySaved: true };
 	},
 	lookups: async ({ request, params }) => {
 		const c = getCollectionBySlug(params.slug);

@@ -20,3 +20,9 @@ export function clearSessionCookie(cookies: Cookies) {
 export function safeNext(next: string | null): string {
 	return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/';
 }
+
+export const TRUST_COOKIE = 'hoard_trusted';
+
+export function setTrustCookie(cookies: Cookies, url: URL, token: string, days: number) {
+	cookies.set(TRUST_COOKIE, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', maxAge: days * 86400 });
+}

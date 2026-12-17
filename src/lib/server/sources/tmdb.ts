@@ -56,3 +56,41 @@ export async function details(id: string, token: string, f: Fetch = fetch): Prom
 	if (!res.ok) return null;
 	return toResult((await res.json()) as TmdbMovie);
 }
+
+export interface MovieDetails {
+	id: string;
+	title: string;
+	posterUrl: string | null;
+	genres: string[];
+	directors: string[];
+	studios: string[];
+	budget: number;
+	revenue: number;
+}
+
+/** Genre, director, studio, budget and revenue for one movie (one request, with credits appended). */
+export async function movieDetails(id: string, token: string, f: Fetch = fetch): Promise<MovieDetails | null> {
+	if (!/^\d+$/.test(id)) return null;
+	const { url, headers } = request(`/movie/${id}`, { append_to_response: 'credits' }, token);
+	const res = await f(url, { headers, signal: AbortSignal.timeout(10000) });
+	if (res.status === 401) throw new SourceError('TMDB rejected the key. Check it in Settings.');
+	if (res.status === 429) throw new SourceError('TMDB says to slow down. Try again in a minute.');
+	if (!res.ok) return null;
+	const m = (await res.json()) as TmdbMovie & {
+		genres?: { name: string }[];
+		production_companies?: { name: string }[];
+		budget?: number;
+		revenue?: number;
+		credits?: { crew?: { job: string; name: string }[] };
+	};
+	return {
+		id: String(m.id),
+		title: m.title,
+		posterUrl: m.poster_path ? IMG + m.poster_path : null,
+		genres: (m.genres ?? []).map((g) => g.name),
+		directors: (m.credits?.crew ?? []).filter((c) => c.job === 'Director').map((c) => c.name),
+		studios: (m.production_companies ?? []).map((c) => c.name),
+		budget: m.budget ?? 0,
+		revenue: m.revenue ?? 0
+	};
+}

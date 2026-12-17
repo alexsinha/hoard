@@ -67,6 +67,7 @@ export async function changePassword(userId: number, current: string, next: stri
 	const problem = passwordProblem(next);
 	if (problem) return problem;
 	db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(next), userId);
+	forgetAllDevices(userId, db);
 	return null;
 }
 
@@ -261,4 +262,57 @@ export function safeEqual(a: string, b: string): boolean {
 	const ba = Buffer.from(a);
 	const bb = Buffer.from(b);
 	return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+
+/* ---------- trusted devices ---------- */
+
+export const TRUST_DAYS = 30;
+
+/** Remembers this device for 30 days; returns the cookie token (only its hash is stored). */
+export function trustDevice(userId: number, label: string, db: DB = getDb(), now = Date.now()): string {
+	const token = crypto.randomBytes(32).toString('base64url');
+	db.prepare('INSERT INTO trusted_devices (id_hash, user_id, label, created_at, last_used, expires_at) VALUES (?,?,?,?,?,?)').run(
+		sha256(token),
+		userId,
+		label.slice(0, 200),
+		now,
+		now,
+		now + TRUST_DAYS * 86400_000
+	);
+	return token;
+}
+
+/** True if the token is a live trusted device for this user. Using it doesn't extend it: trust always ends after 30 days. */
+export function isTrustedDevice(userId: number, token: string | undefined, db: DB = getDb(), now = Date.now()): boolean {
+	if (!token) return false;
+	const h = sha256(token);
+	const row = db.prepare('SELECT user_id, expires_at FROM trusted_devices WHERE id_hash = ?').get(h) as { user_id: number; expires_at: number } | undefined;
+	if (!row || row.user_id !== userId) return false;
+	if (now > row.expires_at) {
+		db.prepare('DELETE FROM trusted_devices WHERE id_hash = ?').run(h);
+		return false;
+	}
+	db.prepare('UPDATE trusted_devices SET last_used = ? WHERE id_hash = ?').run(now, h);
+	return true;
+}
+
+export function listTrustedDevices(userId: number, db: DB = getDb(), now = Date.now()) {
+	db.prepare('DELETE FROM trusted_devices WHERE expires_at < ?').run(now);
+	return db.prepare('SELECT id_hash, label, created_at, last_used, expires_at FROM trusted_devices WHERE user_id = ? ORDER BY last_used DESC').all(userId) as {
+		id_hash: string;
+		label: string;
+		created_at: number;
+		last_used: number;
+		expires_at: number;
+	}[];
+}
+
+export const trustedHash = (token: string | undefined) => (token ? sha256(token) : null);
+
+export function forgetDevice(userId: number, idHash: string, db: DB = getDb()) {
+	db.prepare('DELETE FROM trusted_devices WHERE user_id = ? AND id_hash = ?').run(userId, idHash);
+}
+
+export function forgetAllDevices(userId: number, db: DB = getDb()) {
+	db.prepare('DELETE FROM trusted_devices WHERE user_id = ?').run(userId);
 }

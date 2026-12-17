@@ -3,6 +3,8 @@ import type { Actions, PageServerLoad } from './$types';
 import { changeQuantity, getCollectionBySlug, getItem, listItems, setItemStatus } from '$lib/server/collections';
 import { firstPhotos } from '$lib/server/photos';
 import { getDb } from '$lib/server/db';
+import { enrichStatus, startEnrich } from '$lib/server/enrich';
+import { compareGroups, groupKeys, groupSpec } from '$lib/grouping';
 import { STATUSES, formatValue, itemTitle, type Status } from '$lib/types';
 
 export const load: PageServerLoad = async ({ parent, url }) => {
@@ -33,6 +35,15 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		const c = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), undefined, { numeric: true });
 		return desc ? -c : c;
 	});
+
+	// Collapsible groups, as set in the collection's settings. The sort above applies inside each group.
+	const spec = groupSpec(collection, fields);
+	const keysOf = new Map(items.map((i) => [i.id, spec ? groupKeys(spec, i.data[spec.field.key]) : []]));
+	if (spec) {
+		// Date groups run newest first unless you sort that date oldest first.
+		const desc = spec.mode !== 'value' && sort !== spec.field.key;
+		items.sort((a, b) => compareGroups(keysOf.get(a.id)!, keysOf.get(b.id)!, desc));
+	}
 
 	// Per-year counts for logs with a date field.
 	let years: { year: string; n: number; avg: number | null }[] = [];
@@ -67,13 +78,24 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 			status: i.status,
 			quantity: i.quantity,
 			photo: photos.get(i.id) ?? null,
+			groups: keysOf.get(i.id) ?? [],
 			cells: fields.map((f) => formatValue(f.type, i.data[f.key]))
 		})),
-		truncated: items.length > 2000
+		truncated: items.length > 2000,
+		// Logs sorted by date are shown in collapsible year and month groups.
+		grouped: !!spec,
+		canEnrich: collection.settings.source === 'tmdb',
+		enrich: enrichStatus(collection.id),
+		noun: collection.settings.source === 'tmdb' ? ['movie', 'movies'] : ['item', 'items']
 	};
 };
 
 export const actions: Actions = {
+	enrich: async ({ params }) => {
+		const collection = getCollectionBySlug(params.slug);
+		if (!collection) return fail(404);
+		startEnrich(collection.id);
+	},
 	status: async ({ request, params }) => {
 		const f = await request.formData();
 		const id = Number(f.get('id'));

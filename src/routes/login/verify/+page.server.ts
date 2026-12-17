@@ -1,8 +1,8 @@
 import { clientIp } from '$lib/server/ip';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { checkTotp, clearFailures, completeMfa, isLocked, lockScopes, recordFailure, useRecoveryCode, SESSION_MAX_MS } from '$lib/server/auth';
-import { SESSION_COOKIE, safeNext, setSessionCookie } from '$lib/server/cookies';
+import { checkTotp, clearFailures, completeMfa, trustDevice, TRUST_DAYS, isLocked, lockScopes, recordFailure, useRecoveryCode, SESSION_MAX_MS } from '$lib/server/auth';
+import { SESSION_COOKIE, safeNext, setSessionCookie, setTrustCookie } from '$lib/server/cookies';
 
 export const load: PageServerLoad = ({ locals }) => {
 	if (!locals.user) redirect(303, '/login');
@@ -24,6 +24,9 @@ export const actions: Actions = {
 		}
 		clearFailures(scopes);
 		completeMfa(locals.sessionId);
+		if (f.get('remember') === 'on') {
+			setTrustCookie(cookies, url, trustDevice(locals.user.id, request.headers.get('user-agent') ?? ''), TRUST_DAYS);
+		}
 		const token = cookies.get(SESSION_COOKIE)!;
 		setSessionCookie(cookies, url, token, SESSION_MAX_MS / 1000);
 		redirect(303, safeNext(url.searchParams.get('next')));

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { STATUS_LABELS, STYLE_INFO, type Status } from '$lib/types';
 	let { data } = $props();
@@ -12,7 +13,120 @@
 	};
 	const nextStatus: Record<Status, Status> = { have: 'missing', missing: 'want', want: 'have' };
 	const maxYear = $derived(Math.max(1, ...data.years.map((y) => y.n)));
+
+	type Row = (typeof data.rows)[number];
+	type Group = { key: string; label: string; n: number; rows: Row[]; children: Group[] };
+	// Rows arrive sorted by group, so consecutive rows with the same keys belong together.
+	const groups = $derived.by(() => {
+		const top: Group[] = [];
+		for (const r of data.rows) {
+			let list = top;
+			let g: Group | undefined;
+			for (const [lvl, k] of r.groups.entries()) {
+				const path = r.groups.slice(0, lvl + 1).map((x) => x.key).join('/');
+				g = list[list.length - 1];
+				if (!g || g.key !== path) list.push((g = { key: path, label: k.label, n: 0, rows: [], children: [] }));
+				g.n++;
+				list = g.children;
+			}
+			g?.rows.push(r);
+		}
+		return top;
+	});
+	const count = (n: number) => `${n} ${n === 1 ? data.noun[0] : data.noun[1]}`;
+	// The first group starts open, with all its sub-groups; the rest start collapsed.
+	let openState = $state<Record<string, boolean>>({});
+	// Calls fn for every group; `inFirst` is true for the first top-level group and everything inside it.
+	const walk = (gs: Group[], fn: (g: Group, inFirst: boolean) => void, top = true, parentFirst = false) =>
+		gs.forEach((g, i) => {
+			const inFirst = top ? i === 0 : parentFirst;
+			fn(g, inFirst);
+			walk(g.children, fn, false, inFirst);
+		});
+	$effect(() => {
+		walk(groups, (g, isFirst) => { if (openState[g.key] === undefined) openState[g.key] = groups.length === 1 || isFirst; });
+	});
+	// While posters are being fetched, refresh every 2 seconds to show progress and new posters.
+	$effect(() => {
+		if (!data.enrich?.running) return;
+		const t = setInterval(() => invalidateAll(), 2000);
+		return () => clearInterval(t);
+	});
+
+	function setAll(open: boolean) {
+		walk(groups, (g) => (openState[g.key] = open));
+	}
 </script>
+
+{#snippet group(g: Group, depth: number)}
+	<details class="grp" class:top={depth === 0} class:nested={depth > 0} bind:open={openState[g.key]}>
+		<summary><span class="chev" aria-hidden="true"></span><span class="gname">{g.label}</span><span class="gcount">{count(g.n)}</span></summary>
+		{#if openState[g.key]}
+			{#if g.children.length}
+				<div class="kids">{#each g.children as k (k.key)}{@render group(k, depth + 1)}{/each}</div>
+			{:else}
+				<div class="grows">{#if data.view === 'grid'}{@render gridRows(g.rows)}{:else}{@render tableRows(g.rows)}{/if}</div>
+			{/if}
+		{/if}
+	</details>
+{/snippet}
+
+{#snippet gridRows(rows: Row[])}
+		<div class="grid-covers" class:compact={!data.hasPhotos}>
+			{#each rows as r (r.id)}
+				<div class="cover-wrap" class:dim={r.status === 'missing'}>
+					<a class="cover" href={`/c/${c.slug}/items/${r.id}`} style:--tint={c.color} class:have={r.status === 'have'}>
+						{#if r.photo}<img src={`/photos/${r.photo}`} alt="" loading="lazy" />{/if}
+						<span class="ctitle">{r.title}</span>
+					</a>
+					<div class="spread small">
+						<span class="muted sub">{r.cells[1] ?? ''}</span>
+						{#if r.status}
+							<form method="POST" action="?/status" use:enhance>
+								<input type="hidden" name="id" value={r.id} />
+								<input type="hidden" name="status" value={nextStatus[r.status]} />
+								<button class={`badge ${r.status} tog`} title={`Mark as ${STATUS_LABELS[nextStatus[r.status]].toLowerCase()}`}>{STATUS_LABELS[r.status]}</button>
+							</form>
+						{/if}
+					</div>
+					{#if c.style !== 'log' && r.status !== 'want'}
+						<form method="POST" action="?/quantity" use:enhance class="stepper" aria-label={`How many of ${r.title}`}>
+							<input type="hidden" name="id" value={r.id} />
+							<button name="delta" value="-1" class="step" disabled={r.quantity === 0} aria-label={`One fewer ${r.title}`}>−</button>
+							<span class="qty" aria-live="polite">{r.quantity} {r.quantity === 1 ? 'copy' : 'copies'}</span>
+							<button name="delta" value="1" class="step" aria-label={`One more ${r.title}`}>+</button>
+						</form>
+					{/if}
+				</div>
+			{/each}
+		</div>
+{/snippet}
+
+{#snippet tableRows(rows: Row[])}
+		<div class="card scroll-x" style="padding: 0">
+			<table class="data">
+				<thead>
+					<tr>
+						{#each data.fields as f (f.key)}<th>{f.label}</th>{/each}
+						{#if c.style !== 'log'}<th>Status</th><th>Qty</th>{/if}
+					</tr>
+				</thead>
+				<tbody>
+					{#each rows as r (r.id)}
+						<tr>
+							{#each r.cells as cell, i (i)}
+								<td>{#if i === 0}<a href={`/c/${c.slug}/items/${r.id}`}>{r.title}</a>{:else}<span class="clip">{cell}</span>{/if}</td>
+							{/each}
+							{#if c.style !== 'log'}
+								<td>{#if r.status}<span class={`badge ${r.status}`}>{STATUS_LABELS[r.status]}</span>{/if}</td>
+								<td>{r.quantity}</td>
+							{/if}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+{/snippet}
 
 <svelte:head><title>{c.name} · Hoard</title></svelte:head>
 
@@ -24,12 +138,36 @@
 		</div>
 		<div class="row">
 			{#if (c.settings as { regal?: unknown }).regal}<a class="btn" href={`/c/${c.slug}/dashboard`}>Savings dashboard</a>{/if}
+			{#if data.canEnrich}
+				<form method="POST" action="?/enrich" use:enhance>
+					<button class="btn" disabled={data.enrich?.running} title="Find each movie on TMDB and add its poster, genre, director, studio, budget and revenue">
+						{data.enrich?.running ? 'Fetching posters…' : 'Fetch posters and details'}
+					</button>
+				</form>
+			{/if}
 			<a class="btn" href={`/c/${c.slug}/import`}>Import</a>
 			<a class="btn" href={`/c/${c.slug}/export.csv`}>Export CSV</a>
 			<a class="btn" href={`/c/${c.slug}/settings`} aria-label="Collection settings">⚙ Settings</a>
 			<a class="btn primary" href={`/c/${c.slug}/items/new`}>+ Add</a>
 		</div>
 	</div>
+
+	{#if data.enrich}
+		{@const e = data.enrich}
+		<div class="notice stack" role="status" style="gap: 6px">
+			{#if e.error}
+				<span>{e.error}</span>
+			{:else if e.running}
+				<span>Fetching posters and details from TMDB: {e.done} of {e.total} done.</span>
+				<span class="bar"><span style:width={`${e.total ? (e.done / e.total) * 100 : 0}%`} style:background={c.color}></span></span>
+			{:else}
+				<span>Done. Updated {e.updated} of {e.total} {e.total === 1 ? 'entry' : 'entries'} that were missing a poster or details.</span>
+				{#if e.notFound.length}
+					<details class="small"><summary>{e.notFound.length} not found on TMDB. Check the spelling, then try again.</summary><p class="muted">{e.notFound.join(' · ')}</p></details>
+				{/if}
+			{/if}
+		</div>
+	{/if}
 
 	{#if data.years.length}
 		<section class="card">
@@ -85,64 +223,33 @@
 		</div>
 	{:else if data.rows.length === 0}
 		<p class="muted">Nothing matches that filter.</p>
+	{:else if data.grouped}
+		<div class="row">
+			<button class="btn small" onclick={() => setAll(true)}>Expand all</button>
+			<button class="btn small" onclick={() => setAll(false)}>Collapse all</button>
+		</div>
+		{#each groups as g (g.key)}{@render group(g, 0)}{/each}
 	{:else if data.view === 'grid'}
-		<div class="grid-covers" class:compact={!data.hasPhotos}>
-			{#each data.rows as r (r.id)}
-				<div class="cover-wrap" class:dim={r.status === 'missing'}>
-					<a class="cover" href={`/c/${c.slug}/items/${r.id}`} style:--tint={c.color} class:have={r.status === 'have'}>
-						{#if r.photo}<img src={`/photos/${r.photo}`} alt="" loading="lazy" />{/if}
-						<span class="ctitle">{r.title}</span>
-					</a>
-					<div class="spread small">
-						<span class="muted sub">{r.cells[1] ?? ''}</span>
-						{#if r.status}
-							<form method="POST" action="?/status" use:enhance>
-								<input type="hidden" name="id" value={r.id} />
-								<input type="hidden" name="status" value={nextStatus[r.status]} />
-								<button class={`badge ${r.status} tog`} title={`Mark as ${STATUS_LABELS[nextStatus[r.status]].toLowerCase()}`}>{STATUS_LABELS[r.status]}</button>
-							</form>
-						{/if}
-					</div>
-					{#if c.style !== 'log' && r.status !== 'want'}
-						<form method="POST" action="?/quantity" use:enhance class="stepper" aria-label={`How many of ${r.title}`}>
-							<input type="hidden" name="id" value={r.id} />
-							<button name="delta" value="-1" class="step" disabled={r.quantity === 0} aria-label={`One fewer ${r.title}`}>−</button>
-							<span class="qty" aria-live="polite">{r.quantity} {r.quantity === 1 ? 'copy' : 'copies'}</span>
-							<button name="delta" value="1" class="step" aria-label={`One more ${r.title}`}>+</button>
-						</form>
-					{/if}
-				</div>
-			{/each}
-		</div>
+		{@render gridRows(data.rows)}
 	{:else}
-		<div class="card scroll-x" style="padding: 0">
-			<table class="data">
-				<thead>
-					<tr>
-						{#each data.fields as f (f.key)}<th>{f.label}</th>{/each}
-						{#if c.style !== 'log'}<th>Status</th><th>Qty</th>{/if}
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.rows as r (r.id)}
-						<tr>
-							{#each r.cells as cell, i (i)}
-								<td>{#if i === 0}<a href={`/c/${c.slug}/items/${r.id}`}>{r.title}</a>{:else}<span class="clip">{cell}</span>{/if}</td>
-							{/each}
-							{#if c.style !== 'log'}
-								<td>{#if r.status}<span class={`badge ${r.status}`}>{STATUS_LABELS[r.status]}</span>{/if}</td>
-								<td>{r.quantity}</td>
-							{/if}
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+		{@render tableRows(data.rows)}
 	{/if}
 	{#if data.truncated}<p class="small muted">Showing the first 2,000. Use the filter to narrow it down.</p>{/if}
 </div>
 
 <style>
+	.grp > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 10px 14px; border-radius: 10px; user-select: none; }
+	.grp > summary::-webkit-details-marker { display: none; }
+	.grp > summary:hover { background: var(--surface-2); }
+	.grp.top { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+	.grp.top > summary .gname { font-family: var(--display); font-size: 20px; font-weight: 600; }
+	.grp.nested { margin: 0 8px 8px; }
+	.grp.nested > summary .gname { font-weight: 600; }
+	.grows { margin: 4px 12px 12px; }
+	.kids { padding-bottom: 4px; }
+	.gcount { margin-left: auto; font-size: 13px; color: var(--accent-text); background: var(--accent-soft); padding: 2px 10px; border-radius: 999px; }
+	.chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; flex: none; }
+	details[open] > summary > .chev { transform: rotate(45deg); }
 	.years {
 		display: flex;
 		align-items: flex-end;

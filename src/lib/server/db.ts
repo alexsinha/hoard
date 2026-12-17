@@ -109,6 +109,17 @@ const MIGRATIONS: string[] = [
 		created_at INTEGER NOT NULL,
 		UNIQUE (collection_id, source, source_id)
 	);
+	`,
+	// 4: devices you've told Hoard to trust, which skip the two-factor code (the password is still needed).
+	`
+	CREATE TABLE trusted_devices (
+		id_hash TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		label TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL,
+		last_used INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL
+	);
 	`
 ];
 
