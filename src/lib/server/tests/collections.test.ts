@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { openDb, type DB } from '../db';
-import { coerceValue, createCollection, createItem, listCollections, listItems, searchItems, slugify, updateCollection, validateCollection } from '../collections';
+import { changeQuantity, getItem, coerceValue, createCollection, createItem, listCollections, listItems, searchItems, slugify, updateCollection, validateCollection } from '../collections';
 import { TEMPLATES } from '$lib/templates';
 
 let db: DB;
@@ -49,5 +49,19 @@ describe('collections', () => {
 		expect(listItems(a.id, db)[0].data.title).toBe('Seed of Destruction');
 		expect(searchItems('seed', 10, db)).toHaveLength(1);
 		expect(searchItems('%', 10, db)).toHaveLength(0);
+	});
+
+	it('changes how many you have and keeps status in step', () => {
+		const c = createCollection({ name: 'Pins', style: 'checklist', fields: [{ label: 'City', type: 'text' }] }, db);
+		const id = createItem(c.id, { status: 'have', quantity: 1, data: { city: 'Barcelona' }, notes: '' }, db);
+		changeQuantity(id, 1, db);
+		expect(getItem(id, db)).toMatchObject({ quantity: 2, status: 'have' });
+		changeQuantity(id, -1, db);
+		changeQuantity(id, -1, db);
+		expect(getItem(id, db)).toMatchObject({ quantity: 0, status: 'missing' });
+		changeQuantity(id, -1, db);
+		expect(getItem(id, db)!.quantity).toBe(0);
+		changeQuantity(id, 1, db);
+		expect(getItem(id, db)).toMatchObject({ quantity: 1, status: 'have' });
 	});
 });

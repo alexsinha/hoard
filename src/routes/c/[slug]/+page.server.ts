@@ -1,7 +1,8 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { getCollectionBySlug, getItem, listFields, listItems, setItemStatus } from '$lib/server/collections';
+import { changeQuantity, getCollectionBySlug, getItem, listItems, setItemStatus } from '$lib/server/collections';
 import { firstPhotos } from '$lib/server/photos';
+import { getDb } from '$lib/server/db';
 import { STATUSES, formatValue, itemTitle, type Status } from '$lib/types';
 
 export const load: PageServerLoad = async ({ parent, url }) => {
@@ -81,7 +82,22 @@ export const actions: Actions = {
 		const item = getItem(id);
 		if (!collection || !item || item.collection_id !== collection.id) return fail(404);
 		if (!STATUSES.includes(s as Status)) return fail(400);
+		// Marking something missing means you have none of it.
 		setItemStatus(id, s as Status);
+		if (s === 'missing' && item.quantity > 0) changeQuantityTo(id, 0);
+		if (s === 'have' && item.quantity === 0) changeQuantityTo(id, 1);
+	},
+	quantity: async ({ request, params }) => {
+		const f = await request.formData();
+		const id = Number(f.get('id'));
+		const collection = getCollectionBySlug(params.slug);
+		const item = getItem(id);
+		if (!collection || !item || item.collection_id !== collection.id) return fail(404);
+		changeQuantity(id, Number(f.get('delta')) >= 0 ? 1 : -1);
 	}
 };
+
+function changeQuantityTo(id: number, q: number) {
+	getDb().prepare('UPDATE items SET quantity = ? WHERE id = ?').run(q, id);
+}
 

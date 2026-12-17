@@ -198,6 +198,8 @@ export function buildPreview(collectionId: number, sheets: Sheet[], plan: Import
 				}
 			});
 			if (!hasStatusCol && collection.style === 'log') row.status = null;
+			const hasQtyCol = sheet.headers.some((h) => plan.columns[h]?.kind === 'quantity' && !isBlank(cells[sheet.headers.indexOf(h)]));
+			if (row.status === 'missing' && !hasQtyCol) row.quantity = 0; // missing means none
 			if (Object.keys(row.data).length === 0 && !row.notes) return; // nothing usable in this row
 			if (existing && plan.matchKey) {
 				const hit = existing.get(norm(row.data[plan.matchKey]));

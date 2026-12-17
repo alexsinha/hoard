@@ -57,8 +57,8 @@
 					<label class="pill radio"><input type="radio" name="status" value={s} checked={(item?.status ?? 'have') === s} /> {STATUS_LABELS[s]}</label>
 				{/each}
 			</fieldset>
-			<div class="field" style="width: 120px">
-				<label for="quantity">Quantity</label>
+			<div class="field" style="width: 140px">
+				<label for="quantity">How many</label>
 				<input class="input" id="quantity" name="quantity" type="number" min="0" step="1" value={item?.quantity ?? 1} />
 			</div>
 		</div>

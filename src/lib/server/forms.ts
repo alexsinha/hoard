@@ -46,7 +46,7 @@ export function readItemForm(f: FormData, collection: Collection, fields: Field[
 	return {
 		input: {
 			status: collection.style === 'log' ? null : status,
-			quantity: Number.isFinite(q) ? q : 1,
+			quantity: status === 'missing' ? 0 : Number.isFinite(q) ? q : 1,
 			data,
 			notes: String(f.get('notes') ?? '').slice(0, 20000)
 		}

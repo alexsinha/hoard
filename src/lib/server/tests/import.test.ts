@@ -116,7 +116,7 @@ describe('Hard Rock pins import (master list, then owned list)', () => {
 		const by = (city: string) => items.find((i) => i.data.city === city)!;
 		expect(by('Barcelona')).toMatchObject({ status: 'have', quantity: 2 });
 		expect(by('Barcelona').data.country).toBe('Spain');
-		expect(by('Acapulco').status).toBe('missing');
+		expect(by('Acapulco')).toMatchObject({ status: 'missing', quantity: 0 });
 		expect(by('Andheri').status).toBe('have');
 	});
 });

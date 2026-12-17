@@ -93,17 +93,23 @@
 						<span class="ctitle">{r.title}</span>
 					</a>
 					<div class="spread small">
-						<span class="muted">{r.cells[1] ?? ''}</span>
+						<span class="muted sub">{r.cells[1] ?? ''}</span>
 						{#if r.status}
 							<form method="POST" action="?/status" use:enhance>
 								<input type="hidden" name="id" value={r.id} />
 								<input type="hidden" name="status" value={nextStatus[r.status]} />
-								<button class={`badge ${r.status} tog`} title={`Mark as ${STATUS_LABELS[nextStatus[r.status]].toLowerCase()}`}>
-									{STATUS_LABELS[r.status]}{c.style === 'owned' && r.quantity !== 1 ? ` ×${r.quantity}` : ''}
-								</button>
+								<button class={`badge ${r.status} tog`} title={`Mark as ${STATUS_LABELS[nextStatus[r.status]].toLowerCase()}`}>{STATUS_LABELS[r.status]}</button>
 							</form>
 						{/if}
 					</div>
+					{#if c.style !== 'log' && r.status !== 'want'}
+						<form method="POST" action="?/quantity" use:enhance class="stepper" aria-label={`How many of ${r.title}`}>
+							<input type="hidden" name="id" value={r.id} />
+							<button name="delta" value="-1" class="step" disabled={r.quantity === 0} aria-label={`One fewer ${r.title}`}>−</button>
+							<span class="qty" aria-live="polite">{r.quantity} {r.quantity === 1 ? 'copy' : 'copies'}</span>
+							<button name="delta" value="1" class="step" aria-label={`One more ${r.title}`}>+</button>
+						</form>
+					{/if}
 				</div>
 			{/each}
 		</div>
@@ -202,6 +208,41 @@
 		font-weight: 600;
 		font-size: 16px;
 		line-height: 1.2;
+	}
+	.sub {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		max-width: 60%;
+	}
+	.stepper {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--surface);
+	}
+	.step {
+		width: 36px;
+		height: 32px;
+		border: 0;
+		background: none;
+		color: var(--text);
+		font-size: 18px;
+		cursor: pointer;
+		border-radius: 8px;
+	}
+	.step:hover:not(:disabled) {
+		background: var(--surface-2);
+	}
+	.step:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+	.qty {
+		font-size: 13px;
+		color: var(--text-2);
 	}
 	.tog {
 		border: 0;

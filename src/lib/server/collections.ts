@@ -259,6 +259,20 @@ export function setItemStatus(id: number, status: Status | null, db: DB = getDb(
 	db.prepare('UPDATE items SET status = ?, updated_at = ? WHERE id = ?').run(status, Date.now(), id);
 }
 
+/** Adds or removes copies. Reaching 0 marks a checklist item missing; going from 0 to 1 marks it have. */
+export function changeQuantity(id: number, delta: number, db: DB = getDb()): number | null {
+	const item = getItem(id, db);
+	if (!item) return null;
+	const q = Math.max(0, Math.min(9999, item.quantity + Math.sign(delta)));
+	let status = item.status;
+	if (status !== null) {
+		if (q === 0) status = 'missing';
+		else if (item.quantity === 0 || status === 'missing') status = 'have';
+	}
+	db.prepare('UPDATE items SET quantity = ?, status = ?, updated_at = ? WHERE id = ?').run(q, status, Date.now(), id);
+	return q;
+}
+
 export function deleteItem(id: number, db: DB = getDb()) {
 	db.prepare('DELETE FROM items WHERE id = ?').run(id);
 }
