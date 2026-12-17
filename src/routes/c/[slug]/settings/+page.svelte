@@ -33,7 +33,7 @@
 	{/key}
 
 	<section class="card stack">
-		<h2>Groups</h2>
+		<h2>Display</h2>
 		<p class="muted small">Split the list into collapsible sections, each showing how many it holds. For example by year and month for theater visits, or by series for comics.</p>
 		{#if form?.displayError}<p class="error" role="alert">{form.displayError}</p>{/if}
 		{#if form?.displaySaved}<p class="notice" role="status">Saved.</p>{/if}
@@ -44,6 +44,7 @@
 					{#each groupOptions(data.fields) as o (o.value)}<option value={o.value} selected={o.value === currentGroup}>{o.label}</option>{/each}
 				</select>
 			</div>
+			<label class="check" style="padding-bottom: 10px"><input type="checkbox" name="hideTitleOnImage" checked={!!(c.settings as { hideTitleOnImage?: boolean }).hideTitleOnImage} /> Hide the title on items that have a picture</label>
 			<button class="btn primary">Save</button>
 		</form>
 	</section>

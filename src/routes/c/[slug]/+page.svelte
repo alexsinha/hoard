@@ -15,6 +15,7 @@
 	const maxYear = $derived(Math.max(1, ...data.years.map((y) => y.n)));
 
 	type Row = (typeof data.rows)[number];
+	const hideTitles = $derived(!!(c.settings as { hideTitleOnImage?: boolean }).hideTitleOnImage);
 	const totalWeight = $derived(data.columns.reduce((t, col) => t + col.weight, 0) + (c.style !== 'log' ? 1.8 : 0));
 	type Group = { key: string; label: string; n: number; rows: Row[]; children: Group[] };
 	// Rows arrive sorted by group, so consecutive rows with the same keys belong together.
@@ -76,9 +77,9 @@
 		<div class="grid-covers" class:compact={!data.hasPhotos}>
 			{#each rows as r (r.id)}
 				<div class="cover-wrap" class:dim={r.status === 'missing'}>
-					<a class="cover" href={`/c/${c.slug}/items/${r.id}`} style:--tint={c.color} class:have={r.status === 'have'}>
+					<a class="cover" title={r.title} href={`/c/${c.slug}/items/${r.id}`} style:--tint={c.color} class:have={r.status === 'have'}>
 						{#if r.photo}<img src={`/photos/${r.photo}`} alt="" loading="lazy" />{/if}
-						<span class="ctitle">{r.title}</span>
+						<span class="ctitle" class:sr-only={!!r.photo && hideTitles}>{r.title}</span>
 					</a>
 					<div class="spread small">
 						<span class="muted sub">{r.cells[1] ?? ''}</span>
