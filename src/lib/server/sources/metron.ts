@@ -32,7 +32,9 @@ async function get<T>(path: string, params: Record<string, string>, token: strin
 	const u = new URL(`${API}/${path}/`);
 	for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
 	for (let attempt = 0; ; attempt++) {
-		const res = await f(u, { headers: { authorization: authHeader(token), accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+		const res = await f(u, { headers: { authorization: authHeader(token), accept: 'application/json', 'user-agent': 'Hoard/1.0' }, signal: AbortSignal.timeout(20000) });
+		// Shows in the container log, to help when a search finds nothing (the login is never logged).
+		console.log(`[hoard] metron ${u.pathname}${u.search} -> ${res.status}`);
 		if (res.status === 401 || res.status === 403) throw new SourceError('Metron rejected the token. Check it in Settings.');
 		if (res.status === 429) {
 			// Background jobs wait as long as Metron asks (up to a few minutes); pages give up straight away.
@@ -124,8 +126,16 @@ export async function search(q: string, token: string, want: FormatFilter, f: Fe
 	const m = q.trim().match(/^(.*?)\s*#?(\d+[A-Za-z]?)?$/);
 	const params: Record<string, string> = { series_name: (m?.[1] || q).trim() };
 	if (m?.[2]) params.number = m[2];
-	const data = await get<{ results: BaseIssue[] }>('issue', params, token, f);
-	return withTypes(data.results.slice(0, 20), want, token, f, limit);
+	// Narrow on Metron's side too, so old runs don't fill the first page and leave nothing after filtering.
+	if (limit.publishers.length === 1) params.publisher_name = limit.publishers[0];
+	if (limit.sinceYear) params.cover_date_range_after = `${limit.sinceYear}-01-01`;
+	const out: SourceResult[] = [];
+	for (let page = 1; page <= 3 && out.length < 20; page++) {
+		const data = await get<{ results: BaseIssue[]; next?: string | null }>('issue', { ...params, page: String(page) }, token, f);
+		out.push(...(await withTypes(data.results.slice(0, 40), want, token, f, limit)));
+		if (!data.next) break;
+	}
+	return out.slice(0, 20);
 }
 
 /** Issues in stores from `after` on, for series whose names contain `seriesName`, filtered by format. */
@@ -180,8 +190,11 @@ export async function searchSeries(q: string, publisher: string, token: string, 
 	for (const p of pubs.slice(0, 6)) {
 		const params: Record<string, string> = { name: q.trim() };
 		if (p) params.publisher_name = p;
-		const data = await get<{ results: Row[] }>('series', params, token, f);
-		for (const r of data.results) rows.set(r.id, r);
+		for (let page = 1; page <= 3; page++) {
+			const data = await get<{ results: Row[]; next?: string | null }>('series', { ...params, page: String(page) }, token, f);
+			for (const r of data.results) rows.set(r.id, r);
+			if (!data.next) break;
+		}
 	}
 	return [...rows.values()]
 		.filter((r) => nameAllowed(r.series ?? r.display_name ?? r.name ?? '', limit) && yearAllowed(r.year_began, limit))

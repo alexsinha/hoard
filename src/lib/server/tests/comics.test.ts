@@ -166,3 +166,21 @@ describe('series limits', () => {
 		expect(limitOf({ ...c, settings: {} })).toEqual(metron.NO_LIMIT);
 	});
 });
+
+describe('lookup paging', () => {
+	it('keeps looking past a first page of filtered-out old issues', async () => {
+		const calls: string[] = [];
+		const old = Array.from({ length: 40 }, (_, k) => ({ id: k + 1, number: String(k + 1), cover_date: '1978-01-01', series: { id: 1, name: 'Star Wars', volume: 1, year_began: 1977 } }));
+		const modern = [{ id: 900, number: '1', cover_date: '2015-03-01', series: { id: 2, name: 'Star Wars', volume: 2, year_began: 2015 } }];
+		const f = (async (input: string | URL | Request) => {
+			const u = new URL(String(input));
+			calls.push(u.pathname + u.search);
+			if (u.pathname === '/api/issue/') return Response.json(u.searchParams.get('page') === '1' ? { results: old, next: 'p2' } : { results: modern, next: null });
+			return Response.json({ id: 2, name: 'Star Wars', publisher: { name: 'Marvel' }, series_type: { name: 'Ongoing Series' }, year_began: 2015 });
+		}) as typeof fetch;
+		const found = await metron.search('Star Wars', 'k', 'single', f, { contains: '', publishers: ['Marvel'], sinceYear: 2015 });
+		expect(found.map((r) => r.sourceId)).toEqual(['900']);
+		expect(calls[0]).toContain('publisher_name=Marvel');
+		expect(calls[0]).toContain('cover_date_range_after=2015-01-01');
+	});
+});
