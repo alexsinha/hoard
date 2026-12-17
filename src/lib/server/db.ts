@@ -126,6 +126,14 @@ const MIGRATIONS: string[] = [
 	ALTER TABLE fields ADD COLUMN in_list INTEGER NOT NULL DEFAULT 1;
 	UPDATE fields SET in_list = 0 WHERE key IN ('genre', 'director', 'studio', 'budget', 'revenue')
 		AND collection_id IN (SELECT id FROM collections WHERE json_extract(settings, '$.source') = 'tmdb');
+	`,
+	// 6: collections get side-menu icons; the ready-made ones get theirs, the rest a dot.
+	`
+	UPDATE collections SET icon = CASE name
+		WHEN 'Theater visits' THEN 'ticket' WHEN 'Movie collection' THEN 'disc' WHEN 'Star Wars comics' THEN 'comic'
+		WHEN 'Hellboy' THEN 'flame' WHEN 'Star Wars novels' THEN 'book' WHEN 'Hard Rock pins' THEN 'guitar'
+		WHEN 'Swarovski snowflakes' THEN 'snowflake' ELSE 'dot' END
+	WHERE icon = 'box';
 	`
 ];
 

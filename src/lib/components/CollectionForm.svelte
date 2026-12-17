@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CollectionIcon from './CollectionIcon.svelte';
+	import { COLLECTION_ICONS } from '$lib/icons';
 	import { FIELD_TYPES, FIELD_TYPE_LABELS, PALETTE, STYLES, STYLE_INFO, type FieldType, type Style } from '$lib/types';
 
 	interface FieldDraft {
@@ -14,7 +16,7 @@
 		error,
 		action = '?/save'
 	}: {
-		initial: { name: string; style: Style; color: string; fields: { label: string; type: FieldType; options?: string[]; key?: string; inList?: boolean }[] };
+		initial: { name: string; style: Style; color: string; icon?: string; fields: { label: string; type: FieldType; options?: string[]; key?: string; inList?: boolean }[] };
 		submitLabel: string;
 		error?: string;
 		action?: string;
@@ -28,6 +30,8 @@
 	// svelte-ignore state_referenced_locally
 	let color = $state(initial.color);
 	// svelte-ignore state_referenced_locally
+	let icon = $state(initial.icon ?? 'dot');
+	// svelte-ignore state_referenced_locally
 	let fields = $state<FieldDraft[]>(initial.fields.map((f) => ({ label: f.label, type: f.type, options: (f.options ?? []).join(', '), key: f.key, inList: f.inList !== false })));
 
 	const payload = $derived(
@@ -35,6 +39,7 @@
 			name,
 			style,
 			color,
+			icon,
 			fields: fields.map((f) => ({
 				label: f.label,
 				type: f.type,
@@ -71,6 +76,19 @@
 					<input type="radio" name="style-pick" value={s} bind:group={style} class="sr-only" />
 					<strong>{STYLE_INFO[s].label}</strong>
 					<span class="small muted">{STYLE_INFO[s].desc}</span>
+				</label>
+			{/each}
+		</div>
+	</fieldset>
+
+	<fieldset>
+		<legend class="small" style="color: var(--text-2); margin-bottom: 8px">Icon in the side menu</legend>
+		<div class="icons">
+			{#each Object.entries(COLLECTION_ICONS) as [k, v] (k)}
+				<label class="ipick" class:on={icon === k} title={v.label}>
+					<input type="radio" name="icon-pick" value={k} bind:group={icon} class="sr-only" />
+					<CollectionIcon icon={k} {color} size={22} />
+					<span class="sr-only">{v.label}</span>
 				</label>
 			{/each}
 		</div>
@@ -128,6 +146,11 @@
 </form>
 
 <style>
+	.icons { display: flex; flex-wrap: wrap; gap: 6px; }
+	.ipick { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; background: var(--surface); }
+	.ipick:hover { border-color: var(--border-strong); }
+	.ipick.on { border-color: var(--accent); background: var(--accent-soft); }
+	.ipick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 	fieldset {
 		border: 0;
 		padding: 0;

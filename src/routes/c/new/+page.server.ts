@@ -14,7 +14,7 @@ export const actions: Actions = {
 		const id = String((await request.formData()).get('id'));
 		const t = TEMPLATES.find((x) => x.id === id);
 		if (!t) return fail(400, { error: 'Unknown template.' });
-		const c = createCollection({ name: t.name, style: t.style, color: t.color, settings: t.settings, fields: t.fields });
+		const c = createCollection({ name: t.name, style: t.style, color: t.color, icon: t.icon, settings: t.settings, fields: t.fields });
 		redirect(303, `/c/${c.slug}`);
 	},
 	save: async ({ request }) => {

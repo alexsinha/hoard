@@ -10,6 +10,7 @@ export function readCollectionPayload(f: FormData): CollectionInput {
 			name: String(p.name ?? ''),
 			style: p.style,
 			color: p.color,
+			icon: typeof p.icon === 'string' ? p.icon : undefined,
 			fields: Array.isArray(p.fields)
 				? p.fields.map((x: { label?: unknown; type?: unknown; options?: unknown; key?: unknown; inList?: unknown }) => ({
 						label: String(x.label ?? ''),

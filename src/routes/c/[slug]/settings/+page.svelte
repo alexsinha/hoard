@@ -26,7 +26,7 @@
 
 	{#key c.id}
 		<CollectionForm
-			initial={{ name: c.name, style: c.style, color: c.color, fields: data.fields }}
+			initial={{ name: c.name, style: c.style, color: c.color, icon: c.icon, fields: data.fields }}
 			submitLabel="Save settings"
 			error={form?.error}
 		/>

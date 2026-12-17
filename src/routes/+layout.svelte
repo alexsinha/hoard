@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CollectionIcon from '$lib/components/CollectionIcon.svelte';
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import Logo from '$lib/components/Logo.svelte';
@@ -37,7 +38,7 @@
 			<p class="eyebrow muted group label">Collections</p>
 			{#each data.collections as c (c.slug)}
 				<a class="nav" class:on={active(`/c/${c.slug}`)} href={`/c/${c.slug}`} title={c.name}>
-					<span class="dot" style:background={c.color}></span><span class="label">{c.name}</span>
+					<span class="cic"><CollectionIcon icon={c.icon} color={c.color} size={18} /></span><span class="label">{c.name}</span>
 				</a>
 			{/each}
 			<a class="nav" class:on={active('/c/new')} href="/c/new" title="New collection">{@render icon('M12 5v14M5 12h14')}<span class="label">New collection</span></a>
@@ -60,6 +61,7 @@
 {/if}
 
 <style>
+	.cic { width: 20px; display: inline-grid; place-items: center; flex: none; }
 	.count { margin-left: auto; background: var(--accent-soft); color: var(--accent-text); border-radius: 999px; padding: 0 8px; font-size: 12px; line-height: 20px; }
 	.shell {
 		display: flex;
@@ -144,13 +146,6 @@
 		font: inherit;
 		cursor: pointer;
 		text-align: left;
-	}
-	.dot {
-		width: 10px;
-		height: 10px;
-		margin: 0 5px;
-		border-radius: 50%;
-		flex: none;
 	}
 	.foot {
 		margin-top: auto;

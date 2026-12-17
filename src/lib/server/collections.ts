@@ -1,3 +1,4 @@
+import { COLLECTION_ICONS } from '$lib/icons';
 import { getDb, type DB } from './db';
 import { FIELD_TYPES, STYLES, type Collection, type Field, type FieldType, type Item, type Status, type Style } from '$lib/types';
 
@@ -83,6 +84,7 @@ export function validateCollection(input: CollectionInput): string | null {
 	if (input.name.length > 80) return 'Keep the name under 80 characters.';
 	if (!STYLES.includes(input.style)) return 'Pick a style.';
 	if (input.color && !/^#[0-9a-fA-F]{6}$/.test(input.color)) return 'Colour must look like #8B7BFF.';
+	if (input.icon && !(input.icon in COLLECTION_ICONS)) return 'Pick one of the listed icons.';
 	if (!input.fields.length) return 'Add at least one field.';
 	const keys = new Set<string>();
 	for (const f of input.fields) {
@@ -109,7 +111,7 @@ export function createCollection(input: CollectionInput, db: DB = getDb()): Coll
 				uniqueSlug(input.name, db),
 				input.style,
 				input.color ?? '#8B7BFF',
-				input.icon ?? 'box',
+				input.icon ?? 'dot',
 				JSON.stringify(input.settings ?? {}),
 				pos,
 				Date.now()
@@ -129,7 +131,7 @@ export function updateCollection(id: number, input: CollectionInput, db: DB = ge
 			uniqueSlug(input.name, db, id),
 			input.style,
 			input.color ?? '#8B7BFF',
-			input.icon ?? 'box',
+			input.icon ?? 'dot',
 			JSON.stringify(input.settings ?? getCollection(id, db)?.settings ?? {}),
 			id
 		);

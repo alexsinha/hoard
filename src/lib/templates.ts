@@ -5,6 +5,7 @@ export interface Template {
 	name: string;
 	style: Style;
 	color: string;
+	icon?: string;
 	settings?: Record<string, unknown>;
 	fields: { label: string; type: FieldType; options?: string[]; inList?: boolean }[];
 }
@@ -22,6 +23,7 @@ const MOVIE_DETAILS: Template['fields'] = [
 export const TEMPLATES: Template[] = [
 	{
 		id: 'theater',
+		icon: 'ticket',
 		name: 'Theater visits',
 		style: 'log',
 		color: '#8B7BFF',
@@ -38,6 +40,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'movies',
+		icon: 'disc',
 		name: 'Movie collection',
 		style: 'owned',
 		color: '#5E8BFF',
@@ -52,6 +55,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'starwars-comics',
+		icon: 'comic',
 		name: 'Star Wars comics',
 		style: 'checklist',
 		color: '#7FB2FF',
@@ -67,6 +71,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'hellboy',
+		icon: 'flame',
 		name: 'Hellboy',
 		style: 'checklist',
 		color: '#C7A6FF',
@@ -80,6 +85,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'starwars-novels',
+		icon: 'book',
 		name: 'Star Wars novels',
 		style: 'checklist',
 		color: '#A5B4FC',
@@ -93,6 +99,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'hardrock',
+		icon: 'guitar',
 		name: 'Hard Rock pins',
 		style: 'checklist',
 		color: '#E08AE8',
@@ -108,6 +115,7 @@ export const TEMPLATES: Template[] = [
 	},
 	{
 		id: 'snowflakes',
+		icon: 'snowflake',
 		name: 'Swarovski snowflakes',
 		style: 'checklist',
 		color: '#6FD3F0',
