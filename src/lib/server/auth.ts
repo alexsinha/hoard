@@ -193,6 +193,11 @@ export function beginTotpEnrollment(userId: number, db: DB = getDb()): { secret:
 	return { secret, uri: makeTotp(row.username, secret).toString() };
 }
 
+/** Reads two-factor state from the database (locals can be stale right after an action changes it). */
+export function totpEnabled(userId: number, db: DB = getDb()): boolean {
+	return !!getUserRow(userId, db)?.totp_enabled;
+}
+
 export function pendingTotpUri(userId: number, db: DB = getDb()): { secret: string; uri: string } | null {
 	const row = getUserRow(userId, db);
 	if (!row?.totp_secret || row.totp_enabled) return null;

@@ -1,11 +1,13 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import QRCode from 'qrcode';
-import { beginTotpEnrollment, checkTotp, finishTotpEnrollment, pendingTotpUri, recoveryCodesLeft } from '$lib/server/auth';
+import { beginTotpEnrollment, checkTotp, finishTotpEnrollment, pendingTotpUri, recoveryCodesLeft, totpEnabled } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = locals.user!;
-	if (user.totpEnabled) return { enabled: true, codesLeft: recoveryCodesLeft(user.id), qr: null, secret: null };
+	// SvelteKit runs this load again right after the confirm action, while locals still say two-factor is off.
+	// Reading the database here stops that second run from starting a new enrollment and turning it back off.
+	if (totpEnabled(user.id)) return { enabled: true, codesLeft: recoveryCodesLeft(user.id), qr: null, secret: null };
 	const pending = pendingTotpUri(user.id) ?? beginTotpEnrollment(user.id);
 	return {
 		enabled: false,
