@@ -12,6 +12,8 @@ export interface Template {
 
 /** Filled in from TMDB by "Fetch posters and details". */
 const MOVIE_DETAILS: Template['fields'] = [
+	{ label: 'Rated', type: 'text', inList: false },
+	{ label: 'Runtime', type: 'number', inList: false },
 	{ label: 'Genre', type: 'tags', inList: false },
 	{ label: 'Director', type: 'text', inList: false },
 	{ label: 'Studio', type: 'text', inList: false },

@@ -143,7 +143,7 @@
 			<h1>{c.name}</h1>
 		</div>
 		<div class="row">
-			{#if (c.settings as { regal?: unknown }).regal}<a class="btn" href={`/c/${c.slug}/dashboard`}>Savings dashboard</a>{/if}
+			{#if c.style === 'log' && data.fields.some((f) => f.type === 'date')}<a class="btn" href={`/c/${c.slug}/dashboard`}>Dashboard</a>{/if}
 			{#if data.canEnrich}
 				<form method="POST" action="?/enrich" use:enhance>
 					<button class="btn" disabled={data.enrich?.running} title="Find each movie on TMDB and add its poster, genre, director, studio, budget and revenue">

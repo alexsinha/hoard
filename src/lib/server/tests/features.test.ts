@@ -71,7 +71,9 @@ describe('posters and details', () => {
 					production_companies: [{ name: 'Legendary Pictures' }],
 					budget: 190000000,
 					revenue: 714000000,
-					credits: { crew: [{ job: 'Director', name: 'Denis Villeneuve' }, { job: 'Writer', name: 'Jon Spaihts' }] }
+					credits: { crew: [{ job: 'Director', name: 'Denis Villeneuve' }, { job: 'Writer', name: 'Jon Spaihts' }] },
+					runtime: 167,
+					release_dates: { results: [{ iso_3166_1: 'GB', release_dates: [{ certification: '12A', type: 3 }] }, { iso_3166_1: 'US', release_dates: [{ certification: '', type: 1 }, { certification: 'PG-13', type: 3 }] }] }
 				});
 			return new Response('nope', { status: 404 });
 		}) as typeof fetch;
@@ -79,7 +81,7 @@ describe('posters and details', () => {
 		await runEnrich(c.id, 'eyJtest', status, f, db);
 		expect(status).toMatchObject({ total: 3, done: 3, updated: 2, notFound: ['Nonexistent Film'] });
 		const item = getItem(a, db)!;
-		expect(item.data).toMatchObject({ genre: ['Science Fiction', 'Adventure'], director: 'Denis Villeneuve', studio: 'Legendary Pictures', budget: 190000000, revenue: 714000000 });
+		expect(item.data).toMatchObject({ genre: ['Science Fiction', 'Adventure'], director: 'Denis Villeneuve', studio: 'Legendary Pictures', budget: 190000000, revenue: 714000000, rated: 'PG-13', runtime: 167 });
 		expect(item.source_id).toBe('693134');
 		expect(listPhotos(a, db).length).toBe(1);
 		expect(listPhotos(b, db).length).toBe(1);
@@ -111,7 +113,7 @@ describe('show in table', () => {
 	it('keeps movie details off the table but on the item, and remembers changes', () => {
 		const c = make('Theater visits');
 		const fields = listFields(c.id, db);
-		expect(fields.filter((f) => !f.inList).map((f) => f.key)).toEqual(['genre', 'director', 'studio', 'budget', 'revenue']);
+		expect(fields.filter((f) => !f.inList).map((f) => f.key)).toEqual(['rated', 'runtime', 'genre', 'director', 'studio', 'budget', 'revenue']);
 		updateCollection(c.id, { name: c.name, style: c.style, color: c.color, settings: c.settings, fields: fields.map((f) => ({ ...f, inList: f.key === 'theater' ? false : f.inList })) }, db);
 		expect(listFields(c.id, db).find((f) => f.key === 'theater')!.inList).toBe(false);
 		expect(listFields(c.id, db).find((f) => f.key === 'movie')!.inList).toBe(true);

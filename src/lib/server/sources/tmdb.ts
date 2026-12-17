@@ -66,12 +66,15 @@ export interface MovieDetails {
 	studios: string[];
 	budget: number;
 	revenue: number;
+	/** US film rating, e.g. PG-13. */
+	rated: string | null;
+	runtime: number | null;
 }
 
 /** Genre, director, studio, budget and revenue for one movie (one request, with credits appended). */
 export async function movieDetails(id: string, token: string, f: Fetch = fetch): Promise<MovieDetails | null> {
 	if (!/^\d+$/.test(id)) return null;
-	const { url, headers } = request(`/movie/${id}`, { append_to_response: 'credits' }, token);
+	const { url, headers } = request(`/movie/${id}`, { append_to_response: 'credits,release_dates' }, token);
 	const res = await f(url, { headers, signal: AbortSignal.timeout(10000) });
 	if (res.status === 401) throw new SourceError('TMDB rejected the key. Check it in Settings.');
 	if (res.status === 429) throw new SourceError('TMDB says to slow down. Try again in a minute.');
@@ -82,7 +85,12 @@ export async function movieDetails(id: string, token: string, f: Fetch = fetch):
 		budget?: number;
 		revenue?: number;
 		credits?: { crew?: { job: string; name: string }[] };
+		runtime?: number | null;
+		release_dates?: { results?: { iso_3166_1: string; release_dates: { certification: string; type: number }[] }[] };
 	};
+	const us = (m.release_dates?.results ?? []).find((r) => r.iso_3166_1 === 'US')?.release_dates ?? [];
+	// Prefer the theatrical release's rating (type 3), then any US rating.
+	const rated = (us.find((d) => d.type === 3 && d.certification) ?? us.find((d) => d.certification))?.certification?.trim() || null;
 	return {
 		id: String(m.id),
 		title: m.title,
@@ -91,6 +99,8 @@ export async function movieDetails(id: string, token: string, f: Fetch = fetch):
 		directors: (m.credits?.crew ?? []).filter((c) => c.job === 'Director').map((c) => c.name),
 		studios: (m.production_companies ?? []).map((c) => c.name),
 		budget: m.budget ?? 0,
-		revenue: m.revenue ?? 0
+		revenue: m.revenue ?? 0,
+		rated,
+		runtime: m.runtime || null
 	};
 }

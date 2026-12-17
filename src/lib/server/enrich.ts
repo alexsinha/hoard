@@ -8,12 +8,16 @@ import type { Field, FieldType, Item } from '$lib/types';
 
 /** Fields that "Fetch posters and details" fills in, added to the collection if it doesn't have them yet. */
 export const MOVIE_DETAIL_FIELDS: { label: string; type: FieldType }[] = [
+	{ label: 'Rated', type: 'text' },
+	{ label: 'Runtime', type: 'number' },
 	{ label: 'Genre', type: 'tags' },
 	{ label: 'Director', type: 'text' },
 	{ label: 'Studio', type: 'text' },
 	{ label: 'Budget', type: 'money' },
 	{ label: 'Revenue', type: 'money' }
 ];
+
+const DETAILS_VERSION = 2;
 
 export interface EnrichStatus {
 	running: boolean;
@@ -105,8 +109,8 @@ export function startEnrich(collectionId: number, f: Fetch = fetch, db: DB = get
 export async function runEnrich(collectionId: number, token: string, status: EnrichStatus, f: Fetch, db: DB = getDb()) {
 	if (!getCollection(collectionId, db)) return;
 	const fields = ensureDetailFields(collectionId, db);
-	const detailKeys = MOVIE_DETAIL_FIELDS.map((d) => fieldKey(d.label));
-	const todo = listItems(collectionId, db).filter((i) => !listPhotos(i.id, db).length || detailKeys.every((k) => i.data[k] === undefined));
+	// _details marks entries already looked up with the current set of details, so new details get filled in once.
+	const todo = listItems(collectionId, db).filter((i) => !listPhotos(i.id, db).length || i.data._details !== DETAILS_VERSION);
 	status.total = todo.length;
 	const details = new Map<string, tmdb.MovieDetails | null>();
 	const posters = new Map<string, Buffer | null>();
@@ -134,6 +138,9 @@ export async function runEnrich(collectionId: number, token: string, status: Enr
 			put('studio', d.studios.slice(0, 2).join(', '));
 			put('budget', d.budget);
 			put('revenue', d.revenue);
+			put('rated', d.rated);
+			put('runtime', d.runtime);
+			data._details = DETAILS_VERSION;
 			db.prepare("UPDATE items SET data = ?, source = 'tmdb', source_id = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(data), id, Date.now(), item.id);
 			if (!listPhotos(item.id, db).length && d.posterUrl) {
 				if (!posters.has(id)) posters.set(id, await downloadCover(d.posterUrl, f).catch(() => null));
