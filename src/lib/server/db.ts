@@ -80,6 +80,35 @@ const MIGRATIONS: string[] = [
 		mime TEXT NOT NULL,
 		created_at INTEGER NOT NULL
 	);
+	`,
+	// 3: app settings (API keys), lookup links, cached source data, upcoming releases
+	`
+	CREATE TABLE settings (
+		key TEXT PRIMARY KEY,
+		value TEXT NOT NULL
+	);
+	ALTER TABLE items ADD COLUMN source TEXT;
+	ALTER TABLE items ADD COLUMN source_id TEXT;
+	CREATE INDEX items_source ON items(source, source_id);
+	CREATE TABLE source_cache (
+		key TEXT PRIMARY KEY,
+		value TEXT NOT NULL,
+		fetched_at INTEGER NOT NULL
+	);
+	CREATE TABLE releases (
+		id INTEGER PRIMARY KEY,
+		collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+		source TEXT NOT NULL,
+		source_id TEXT NOT NULL,
+		title TEXT NOT NULL,
+		format TEXT NOT NULL DEFAULT '',
+		release_date TEXT,
+		cover_url TEXT,
+		data TEXT NOT NULL DEFAULT '{}',
+		state TEXT NOT NULL DEFAULT 'new' CHECK (state IN ('new','want','dismissed')),
+		created_at INTEGER NOT NULL,
+		UNIQUE (collection_id, source, source_id)
+	);
 	`
 ];
 

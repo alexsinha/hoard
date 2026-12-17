@@ -16,9 +16,10 @@ export function sniffImage(buf: Buffer): { mime: string; ext: string } | null {
 	return null;
 }
 
-export async function savePhoto(itemId: number, file: File, db: DB = getDb()): Promise<string | null> {
-	if (file.size > MAX_PHOTO_BYTES) return 'Photos must be under 10 MB.';
-	const buf = Buffer.from(await file.arrayBuffer());
+export async function savePhoto(itemId: number, file: File | Buffer, db: DB = getDb()): Promise<string | null> {
+	const size = Buffer.isBuffer(file) ? file.length : (file as File).size;
+	if (size > MAX_PHOTO_BYTES) return 'Photos must be under 10 MB.';
+	const buf = Buffer.isBuffer(file) ? file : Buffer.from(await (file as File).arrayBuffer());
 	const kind = sniffImage(buf);
 	if (!kind) return 'Photos must be JPEG, PNG, GIF or WebP.';
 	fs.mkdirSync(UPLOAD_DIR, { recursive: true });

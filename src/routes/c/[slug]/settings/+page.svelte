@@ -7,6 +7,9 @@
 	const regal = $derived((c.settings as { regal?: { prices: Price[] } }).regal);
 	// svelte-ignore state_referenced_locally
 	let prices = $state<Price[]>(regal ? [...regal.prices] : []);
+	const settings = $derived(c.settings as { source?: string; formats?: string[]; follow?: string[] });
+	// svelte-ignore state_referenced_locally
+	let source = $state((c.settings as { source?: string }).source ?? '');
 </script>
 
 <svelte:head><title>{c.name} settings · Hoard</title></svelte:head>
@@ -23,6 +26,42 @@
 			error={form?.error}
 		/>
 	{/key}
+
+	<section class="card stack">
+		<h2>Lookups and new releases</h2>
+		<p class="muted small">Where Hoard looks things up when you add an item, and which new releases it watches for.</p>
+		{#if form?.lookupsSaved}<p class="notice" role="status">Saved.</p>{/if}
+		<form method="POST" action="?/lookups" class="stack">
+			<div class="field" style="max-width: 320px">
+				<label for="source">Look things up on</label>
+				<select class="input" id="source" name="source" bind:value={source}>
+					<option value="">Nothing (fill in by hand)</option>
+					<option value="tmdb">TMDB (movies)</option>
+					<option value="metron">Metron (comics)</option>
+					<option value="hardcover">Hardcover (books)</option>
+				</select>
+			</div>
+			{#if source === 'metron'}
+				<fieldset class="row">
+					<legend class="small">Formats you collect</legend>
+					<label class="pill radio"><input type="checkbox" name="formats" value="single" checked={settings.formats?.includes('single')} /> Single issues</label>
+					<label class="pill radio"><input type="checkbox" name="formats" value="trade" checked={settings.formats?.includes('trade')} /> Trades and collected editions</label>
+				</fieldset>
+			{/if}
+			{#if source === 'metron' || source === 'hardcover'}
+				<div class="field">
+					<label for="follow">Watch for new releases in (one per line)</label>
+					<textarea class="input" id="follow" name="follow" rows="3">{(settings.follow ?? []).join('\n')}</textarea>
+					<span class="small muted">
+						{source === 'metron'
+							? 'Series names as Metron writes them. “Star Wars” matches every series with Star Wars in its name.'
+							: 'Series names exactly as Hardcover writes them, e.g. “Star Wars”.'}
+					</span>
+				</div>
+			{/if}
+			<div><button class="btn primary">Save</button></div>
+		</form>
+	</section>
 
 	{#if c.style === 'log'}
 		<section class="card stack">

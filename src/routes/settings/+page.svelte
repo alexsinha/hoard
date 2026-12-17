@@ -7,6 +7,11 @@
 		const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'browser';
 		return `${br} on ${os}`;
 	};
+	const sources = [
+		{ key: 'tmdb_token', name: 'TMDB', help: 'movies; the API Read Access Token', url: 'https://www.themoviedb.org/settings/api' },
+		{ key: 'metron_token', name: 'Metron', help: 'comics and releases; enter username:password, or a token', url: 'https://metron.cloud/' },
+		{ key: 'hardcover_token', name: 'Hardcover', help: 'novels and book releases; the token from Settings > API', url: 'https://hardcover.app/account/api' }
+	] as const;
 </script>
 
 <svelte:head><title>Settings · Hoard</title></svelte:head>
@@ -58,6 +63,24 @@
 		</div>
 	</section>
 
+	<section class="card stack" id="keys">
+		<h2>Lookup keys</h2>
+		<p class="muted small">These let Hoard look up movies, comics and books and check for new releases. Keys stay on your server and are never shown in full again.</p>
+		{#if form?.keyError}<p class="error" role="alert">{form.keyError}</p>{/if}
+		{#if form?.keyOk}<p class="notice">{form.keyOk}</p>{/if}
+		{#each sources as s (s.key)}
+			<form method="POST" action="?/keys" class="keyrow">
+				<input type="hidden" name="key" value={s.key} />
+				<div class="field grow">
+					<label for={s.key}>{s.name} <span class="muted small">· {s.help} (<a href={s.url} target="_blank" rel="noreferrer noopener">get one</a>)</span></label>
+					<input class="input" id={s.key} name="value" type="password" autocomplete="off" spellcheck="false" placeholder={data.keys[s.key] ?? 'Not set'} />
+				</div>
+				<button class="btn small primary">Save</button>
+				{#if data.keys[s.key]}<button class="btn small" name="clear" value="1" formnovalidate>Remove</button>{/if}
+			</form>
+		{/each}
+	</section>
+
 	<section class="card stack">
 		<div class="spread">
 			<h2>Backups</h2>
@@ -74,3 +97,8 @@
 		{/if}
 	</section>
 </div>
+
+<style>
+	.keyrow { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+	.grow { flex: 1 1 260px; }
+</style>

@@ -23,6 +23,7 @@
 			<h1>{c.name}</h1>
 		</div>
 		<div class="row">
+			{#if (c.settings as { regal?: unknown }).regal}<a class="btn" href={`/c/${c.slug}/dashboard`}>Savings dashboard</a>{/if}
 			<a class="btn" href={`/c/${c.slug}/import`}>Import</a>
 			<a class="btn" href={`/c/${c.slug}/export.csv`}>Export CSV</a>
 			<a class="btn" href={`/c/${c.slug}/settings`} aria-label="Collection settings">⚙ Settings</a>

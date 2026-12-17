@@ -44,7 +44,7 @@ export const TEMPLATES: Template[] = [
 		name: 'Star Wars comics',
 		style: 'checklist',
 		color: '#7FB2FF',
-		settings: { source: 'metron', formats: ['single'] },
+		settings: { source: 'metron', formats: ['single'], follow: ['Star Wars'] },
 		fields: [
 			{ label: 'Series', type: 'text' },
 			{ label: 'Issue', type: 'number' },
@@ -59,7 +59,7 @@ export const TEMPLATES: Template[] = [
 		name: 'Hellboy',
 		style: 'checklist',
 		color: '#C7A6FF',
-		settings: { source: 'metron', formats: ['trade'] },
+		settings: { source: 'metron', formats: ['trade'], follow: ['Hellboy'] },
 		fields: [
 			{ label: 'Title', type: 'text' },
 			{ label: 'Volume', type: 'number' },
@@ -72,7 +72,7 @@ export const TEMPLATES: Template[] = [
 		name: 'Star Wars novels',
 		style: 'checklist',
 		color: '#A5B4FC',
-		settings: { source: 'hardcover' },
+		settings: { source: 'hardcover', follow: ['Star Wars'] },
 		fields: [
 			{ label: 'Title', type: 'text' },
 			{ label: 'Author', type: 'text' },

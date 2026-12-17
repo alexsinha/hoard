@@ -39,6 +39,23 @@ export const actions: Actions = {
 		getDb().prepare('UPDATE collections SET settings = ? WHERE id = ?').run(JSON.stringify(settings), c.id);
 		return { pricesSaved: true };
 	},
+	lookups: async ({ request, params }) => {
+		const c = getCollectionBySlug(params.slug);
+		if (!c) redirect(303, '/');
+		const f = await request.formData();
+		const src = String(f.get('source') ?? '');
+		const source = ['tmdb', 'metron', 'hardcover'].includes(src) ? src : null;
+		const formats = f.getAll('formats').map(String).filter((x) => x === 'single' || x === 'trade');
+		const follow = String(f.get('follow') ?? '')
+			.split(/[\n,]/)
+			.map((x) => x.trim().slice(0, 120))
+			.filter(Boolean)
+			.slice(0, 20);
+		const settings: Record<string, unknown> = { ...c.settings, source, formats, follow };
+		if (!source) delete settings.source;
+		getDb().prepare('UPDATE collections SET settings = ? WHERE id = ?').run(JSON.stringify(settings), c.id);
+		return { lookupsSaved: true };
+	},
 	delete: async ({ request, params }) => {
 		const c = getCollectionBySlug(params.slug);
 		if (!c) redirect(303, '/');

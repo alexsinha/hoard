@@ -1,0 +1,58 @@
+import { SourceError, type Fetch, type SourceResult } from './index';
+
+const API = 'https://api.themoviedb.org/3';
+const IMG = 'https://image.tmdb.org/t/p/w500';
+
+/** TMDB accepts either a v4 "read access token" (a long JWT) or a short v3 API key. */
+function request(path: string, params: Record<string, string>, token: string) {
+	const u = new URL(API + path);
+	for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+	const headers: Record<string, string> = { accept: 'application/json' };
+	if (token.startsWith('eyJ')) headers.authorization = `Bearer ${token}`;
+	else u.searchParams.set('api_key', token);
+	return { url: u, headers };
+}
+
+interface TmdbMovie {
+	id: number;
+	title: string;
+	original_title?: string;
+	release_date?: string;
+	poster_path?: string | null;
+	overview?: string;
+}
+
+export function toResult(m: TmdbMovie): SourceResult {
+	const year = m.release_date ? Number(m.release_date.slice(0, 4)) : null;
+	return {
+		source: 'tmdb',
+		sourceId: String(m.id),
+		title: m.title,
+		subtitle: [year, m.original_title && m.original_title !== m.title ? m.original_title : null].filter(Boolean).join(' · '),
+		date: m.release_date || null,
+		coverUrl: m.poster_path ? IMG + m.poster_path : null,
+		format: 'Movie',
+		values: { title: m.title, movie: m.title, year, release_date: m.release_date || undefined }
+	};
+}
+
+export async function search(q: string, token: string, f: Fetch = fetch): Promise<SourceResult[]> {
+	// "Alien 1979" searches for Alien released in 1979.
+	const m = q.trim().match(/^(.*?)(?:\s+\(?((?:19|20)\d{2})\)?)?$/);
+	const params: Record<string, string> = { query: (m?.[1] || q).trim(), include_adult: 'false' };
+	if (m?.[2]) params.year = m[2];
+	const { url, headers } = request('/search/movie', params, token);
+	const res = await f(url, { headers, signal: AbortSignal.timeout(10000) });
+	if (res.status === 401) throw new SourceError('TMDB rejected the key. Check it in Settings.');
+	if (!res.ok) throw new SourceError(`TMDB answered ${res.status}.`);
+	const data = (await res.json()) as { results: TmdbMovie[] };
+	return data.results.slice(0, 12).map(toResult);
+}
+
+export async function details(id: string, token: string, f: Fetch = fetch): Promise<SourceResult | null> {
+	if (!/^\d+$/.test(id)) return null;
+	const { url, headers } = request(`/movie/${id}`, {}, token);
+	const res = await f(url, { headers, signal: AbortSignal.timeout(10000) });
+	if (!res.ok) return null;
+	return toResult((await res.json()) as TmdbMovie);
+}

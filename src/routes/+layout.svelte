@@ -33,6 +33,7 @@
 				</button>
 			</div>
 			<a class="nav" class:on={active('/')} href="/" title="Home">{@render icon('M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z')}<span class="label">Home</span></a>
+			<a class="nav" class:on={active('/releases')} href="/releases" title="New releases">{@render icon('M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0')}<span class="label">New releases</span>{#if data.newReleases}<span class="count label">{data.newReleases}</span>{/if}</a>
 			<p class="eyebrow muted group label">Collections</p>
 			{#each data.collections as c (c.slug)}
 				<a class="nav" class:on={active(`/c/${c.slug}`)} href={`/c/${c.slug}`} title={c.name}>
@@ -59,6 +60,7 @@
 {/if}
 
 <style>
+	.count { margin-left: auto; background: var(--accent-soft); color: var(--accent-text); border-radius: 999px; padding: 0 8px; font-size: 12px; line-height: 20px; }
 	.shell {
 		display: flex;
 		flex-wrap: wrap;

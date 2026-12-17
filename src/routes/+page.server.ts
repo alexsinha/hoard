@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { listCollections, listFields, recentItems } from '$lib/server/collections';
 import { itemTitle } from '$lib/types';
+import { listReleases } from '$lib/server/releases';
 
 export const load: PageServerLoad = () => {
 	const collections = listCollections();
@@ -13,5 +14,5 @@ export const load: PageServerLoad = () => {
 		color: i.collectionColor,
 		status: i.status
 	}));
-	return { tiles: collections, recent };
+	return { tiles: collections, recent, releases: listReleases({ limit: 6 }).filter((r) => r.state === 'new') };
 };

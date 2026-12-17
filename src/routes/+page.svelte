@@ -39,6 +39,20 @@
 		</div>
 	{/if}
 
+	{#if data.releases.length}
+		<section class="card" style="max-width: 760px">
+			<div class="spread"><h2>Coming up</h2><a class="small" href="/releases">All new releases →</a></div>
+			<ul class="list">
+				{#each data.releases as r (r.id)}
+					<li class="spread">
+						<a href={`/c/${r.collection_slug}/items/new?release=${r.id}`} title="Add to your want list">{r.title}</a>
+						<span class="small muted"><span class="dot" style:background={r.collection_color}></span>{r.format} · {r.release_date ?? 'date not set'}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	{#if data.recent.length}
 		<section class="card" style="max-width: 760px">
 			<h2>Recently added or changed</h2>

@@ -219,6 +219,8 @@ export interface ItemInput {
 	data: Record<string, unknown>;
 	notes: string;
 	importBatch?: string;
+	source?: string | null;
+	sourceId?: string | null;
 }
 
 export function defaultStatus(style: Style): Status | null {
@@ -229,7 +231,7 @@ export function createItem(collectionId: number, input: ItemInput, db: DB = getD
 	const now = Date.now();
 	const info = db
 		.prepare(
-			'INSERT INTO items (collection_id, status, quantity, data, notes, import_batch, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)'
+			'INSERT INTO items (collection_id, status, quantity, data, notes, import_batch, source, source_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)'
 		)
 		.run(
 			collectionId,
@@ -238,6 +240,8 @@ export function createItem(collectionId: number, input: ItemInput, db: DB = getD
 			JSON.stringify(input.data),
 			input.notes ?? '',
 			input.importBatch ?? null,
+			input.source ?? null,
+			input.sourceId ?? null,
 			now,
 			now
 		);

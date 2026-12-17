@@ -1,6 +1,7 @@
 import { redirect, type Handle } from '@sveltejs/kit';
 import { userCount, validateSession, getSetupToken } from '$lib/server/auth';
 import { scheduleBackups } from '$lib/server/backup';
+import { scheduleReleaseChecks } from '$lib/server/releases';
 
 import { SESSION_COOKIE } from '$lib/server/cookies';
 import { building } from '$app/environment';
@@ -10,6 +11,7 @@ const PUBLIC = ['/login', '/setup', '/health'];
 
 if (!building) {
 	scheduleBackups();
+	scheduleReleaseChecks();
 	if (userCount() === 0) {
 		console.log(`[hoard] No account yet. Open /setup and enter this setup code: ${getSetupToken()}`);
 	}
