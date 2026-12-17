@@ -134,6 +134,12 @@ const MIGRATIONS: string[] = [
 		WHEN 'Hellboy' THEN 'flame' WHEN 'Star Wars novels' THEN 'book' WHEN 'Hard Rock pins' THEN 'guitar'
 		WHEN 'Swarovski snowflakes' THEN 'snowflake' ELSE 'dot' END
 	WHERE icon = 'box';
+	`,
+	// 7: each field picks its place on the item page; long text and comic story titles get their own row.
+	`
+	ALTER TABLE fields ADD COLUMN detail TEXT NOT NULL DEFAULT 'grid';
+	UPDATE fields SET detail = 'row' WHERE type = 'longtext'
+		OR (key = 'story_title' AND collection_id IN (SELECT id FROM collections WHERE json_extract(settings, '$.source') = 'metron'));
 	`
 ];
 

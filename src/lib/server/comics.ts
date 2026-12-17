@@ -31,10 +31,10 @@ const DETAILS_VERSION = 2;
 export function ensureComicFields(collectionId: number, db: DB = getDb()) {
 	const fields = listFields(collectionId, db);
 	let pos = Math.max(-1, ...fields.map((f) => f.position)) + 1;
-	const ins = db.prepare('INSERT OR IGNORE INTO fields (collection_id, key, label, type, options, position, in_list) VALUES (?,?,?,?,?,?,?)');
+	const ins = db.prepare('INSERT OR IGNORE INTO fields (collection_id, key, label, type, options, position, in_list, detail) VALUES (?,?,?,?,?,?,?,?)');
 	for (const f of COMIC_FIELDS) {
 		if (fields.some((x) => x.key === fieldKey(f.label))) continue;
-		ins.run(collectionId, fieldKey(f.label), f.label, f.type, '[]', pos++, f.inList ? 1 : 0);
+		ins.run(collectionId, fieldKey(f.label), f.label, f.type, '[]', pos++, f.inList ? 1 : 0, f.type === 'longtext' || f.label === 'Story title' ? 'row' : 'grid');
 	}
 	// Issue numbers aren't always numbers ("1.MU", "½"), so the field holds text; it still sorts 1, 2, 10.
 	db.prepare("UPDATE fields SET type = 'text' WHERE collection_id = ? AND key = 'issue' AND type = 'number'").run(collectionId);

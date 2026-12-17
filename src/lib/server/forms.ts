@@ -12,12 +12,13 @@ export function readCollectionPayload(f: FormData): CollectionInput {
 			color: p.color,
 			icon: typeof p.icon === 'string' ? p.icon : undefined,
 			fields: Array.isArray(p.fields)
-				? p.fields.map((x: { label?: unknown; type?: unknown; options?: unknown; key?: unknown; inList?: unknown }) => ({
+				? p.fields.map((x: { label?: unknown; type?: unknown; options?: unknown; key?: unknown; inList?: unknown; detail?: unknown }) => ({
 						label: String(x.label ?? ''),
 						type: x.type,
 						options: Array.isArray(x.options) ? x.options.map(String) : [],
 						key: typeof x.key === 'string' && x.key ? x.key : undefined,
-						inList: x.inList !== false
+						inList: x.inList !== false,
+						detail: x.detail === 'row' || x.detail === 'hidden' || x.detail === 'grid' ? x.detail : undefined
 					}))
 				: []
 		};

@@ -1,6 +1,6 @@
 import { COLLECTION_ICONS } from '$lib/icons';
 import { getDb, type DB } from './db';
-import { FIELD_TYPES, STYLES, type Collection, type Field, type FieldType, type Item, type Status, type Style } from '$lib/types';
+import { DETAIL_PLACES, FIELD_TYPES, STYLES, type Collection, type DetailPlace, type Field, type FieldType, type Item, type Status, type Style } from '$lib/types';
 
 /* ---------- helpers ---------- */
 
@@ -19,11 +19,11 @@ export function slugify(s: string): string {
 export const fieldKey = (label: string) => slugify(label).replace(/-/g, '_') || 'field';
 
 type CollectionRow = Omit<Collection, 'settings'> & { settings: string };
-type FieldRow = Omit<Field, 'options' | 'inList'> & { options: string; in_list: number };
+type FieldRow = Omit<Field, 'options' | 'inList' | 'detail'> & { options: string; in_list: number; detail: DetailPlace };
 type ItemRow = Omit<Item, 'data'> & { data: string };
 
 const toCollection = (r: CollectionRow): Collection => ({ ...r, settings: JSON.parse(r.settings) });
-const toField = ({ in_list, ...r }: FieldRow): Field => ({ ...r, options: JSON.parse(r.options), inList: in_list !== 0 });
+const toField = ({ in_list, ...r }: FieldRow): Field => ({ ...r, options: JSON.parse(r.options), inList: in_list !== 0, detail: DETAIL_PLACES.includes(r.detail) ? r.detail : 'grid' });
 const toItem = (r: ItemRow): Item => ({ ...r, data: JSON.parse(r.data) });
 
 /* ---------- collections ---------- */
@@ -68,6 +68,7 @@ export interface FieldInput {
 	options?: string[];
 	key?: string;
 	inList?: boolean;
+	detail?: DetailPlace;
 }
 
 export interface CollectionInput {
@@ -150,9 +151,9 @@ export function deleteCollection(id: number, db: DB = getDb()) {
  */
 function setFields(collectionId: number, fields: FieldInput[], db: DB) {
 	db.prepare('DELETE FROM fields WHERE collection_id = ?').run(collectionId);
-	const ins = db.prepare('INSERT INTO fields (collection_id, key, label, type, options, position, in_list) VALUES (?,?,?,?,?,?,?)');
+	const ins = db.prepare('INSERT INTO fields (collection_id, key, label, type, options, position, in_list, detail) VALUES (?,?,?,?,?,?,?,?)');
 	fields.forEach((f, i) =>
-		ins.run(collectionId, f.key ?? fieldKey(f.label), f.label.trim(), f.type, JSON.stringify(f.options ?? []), i, i === 0 || f.inList !== false ? 1 : 0)
+		ins.run(collectionId, f.key ?? fieldKey(f.label), f.label.trim(), f.type, JSON.stringify(f.options ?? []), i, i === 0 || f.inList !== false ? 1 : 0, f.detail && DETAIL_PLACES.includes(f.detail) ? f.detail : f.type === 'longtext' ? 'row' : 'grid')
 	);
 }
 

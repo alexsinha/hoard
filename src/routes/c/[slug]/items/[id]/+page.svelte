@@ -3,13 +3,16 @@
 	import { formatValue, itemTitle, STATUS_LABELS } from '$lib/types';
 	let { data, form } = $props();
 	const title = $derived(itemTitle(data.fields, data.item));
-	// Every filled-in field except the one used as the title, shown read-only.
-	const facts = $derived(
+	// Every filled-in field except the one used as the title, shown read-only: short ones in a grid,
+	// then the ones set to their own row, each in the collection's field order.
+	const all = $derived(
 		data.fields
 			.slice(1)
-			.map((f) => ({ label: f.label, value: f.type === 'boolean' ? (data.item.data[f.key] ? 'Yes' : '') : formatValue(f.type, data.item.data[f.key]), long: f.type === 'longtext', link: f.type === 'url' && /^https?:\/\//.test(String(data.item.data[f.key] ?? '')) ? String(data.item.data[f.key]) : null }))
+			.filter((f) => f.detail !== 'hidden')
+			.map((f) => ({ row: f.detail === 'row', label: f.label, value: f.type === 'boolean' ? (data.item.data[f.key] ? 'Yes' : '') : formatValue(f.type, data.item.data[f.key]), long: f.type === 'longtext', link: f.type === 'url' && /^https?:\/\//.test(String(data.item.data[f.key] ?? '')) ? String(data.item.data[f.key]) : null }))
 			.filter((x) => x.value)
 	);
+	const facts = $derived([...all.filter((x) => !x.row), ...all.filter((x) => x.row)]);
 </script>
 
 <svelte:head><title>{title} · Hoard</title></svelte:head>
@@ -26,7 +29,7 @@
 			{#if data.item.status}<div><span class={`badge ${data.item.status}`}>{STATUS_LABELS[data.item.status]}</span>{#if data.collection.style !== 'log' && data.item.quantity > 1} <span class="small muted">× {data.item.quantity}</span>{/if}</div>{/if}
 			{#if facts.length}
 				<dl class="facts">
-					{#each facts as f (f.label)}<div class:long={f.long}><dt>{f.label}</dt><dd>{#if f.link}<a href={f.link} target="_blank" rel="noreferrer noopener">Open ↗</a>{:else}{f.value}{/if}</dd></div>{/each}
+					{#each facts as f (f.label)}<div class:long={f.long || f.row}><dt>{f.label}</dt><dd>{#if f.link}<a href={f.link} target="_blank" rel="noreferrer noopener">Open ↗</a>{:else}{f.value}{/if}</dd></div>{/each}
 				</dl>
 			{:else}
 				<p class="muted small">Nothing else filled in yet.</p>

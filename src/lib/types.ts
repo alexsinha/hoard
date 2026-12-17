@@ -63,7 +63,12 @@ export interface Field {
 	position: number;
 	/** Shown as a column in the table and on grid cards. Every field shows on the item's own page. */
 	inList: boolean;
+	/** Where it shows on the item's own page: in the grid of facts, on its own full-width row below them, or not at all. */
+	detail: DetailPlace;
 }
+
+export type DetailPlace = 'grid' | 'row' | 'hidden';
+export const DETAIL_PLACES: DetailPlace[] = ['grid', 'row', 'hidden'];
 
 export interface Item {
 	id: number;

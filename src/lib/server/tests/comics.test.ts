@@ -201,3 +201,18 @@ describe('series search names', () => {
 		expect(new URL(calls[1]).searchParams.get('name')).toBe('Star Wars Darth Vader');
 	});
 });
+
+describe('item page layout', () => {
+	it('gives comic story titles and summaries their own row, and keeps the choice when fields are saved', async () => {
+		const { updateCollection, getCollection } = await import('../collections');
+		const c = make('Star Wars comics');
+		const { ensureComicFields } = await import('../comics');
+		ensureComicFields(c.id, db);
+		const byKey = () => Object.fromEntries(listFields(c.id, db).map((f) => [f.key, f.detail]));
+		expect(byKey()).toMatchObject({ story_title: 'row', summary: 'row', writer: 'grid' });
+		const fields = listFields(c.id, db).map((f) => ({ ...f, detail: f.key === 'writer' ? ('hidden' as const) : f.detail }));
+		const cur = getCollection(c.id, db)!;
+		updateCollection(c.id, { name: cur.name, style: cur.style, color: cur.color, icon: cur.icon, fields }, db);
+		expect(byKey()).toMatchObject({ story_title: 'row', writer: 'hidden' });
+	});
+});

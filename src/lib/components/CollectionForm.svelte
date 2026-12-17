@@ -1,13 +1,14 @@
 <script lang="ts">
 	import CollectionIcon from './CollectionIcon.svelte';
 	import { COLLECTION_ICONS } from '$lib/icons';
-	import { FIELD_TYPES, FIELD_TYPE_LABELS, PALETTE, STYLES, STYLE_INFO, type FieldType, type Style } from '$lib/types';
+	import { FIELD_TYPES, FIELD_TYPE_LABELS, PALETTE, STYLES, STYLE_INFO, type DetailPlace, type FieldType, type Style } from '$lib/types';
 
 	interface FieldDraft {
 		label: string;
 		type: FieldType;
 		options: string;
 		inList: boolean;
+		detail: DetailPlace;
 		key?: string;
 	}
 	let {
@@ -16,7 +17,7 @@
 		error,
 		action = '?/save'
 	}: {
-		initial: { name: string; style: Style; color: string; icon?: string; fields: { label: string; type: FieldType; options?: string[]; key?: string; inList?: boolean }[] };
+		initial: { name: string; style: Style; color: string; icon?: string; fields: { label: string; type: FieldType; options?: string[]; key?: string; inList?: boolean; detail?: DetailPlace }[] };
 		submitLabel: string;
 		error?: string;
 		action?: string;
@@ -32,7 +33,7 @@
 	// svelte-ignore state_referenced_locally
 	let icon = $state(initial.icon ?? 'dot');
 	// svelte-ignore state_referenced_locally
-	let fields = $state<FieldDraft[]>(initial.fields.map((f) => ({ label: f.label, type: f.type, options: (f.options ?? []).join(', '), key: f.key, inList: f.inList !== false })));
+	let fields = $state<FieldDraft[]>(initial.fields.map((f) => ({ label: f.label, type: f.type, options: (f.options ?? []).join(', '), key: f.key, inList: f.inList !== false, detail: f.detail ?? (f.type === 'longtext' ? 'row' : 'grid') })));
 
 	const payload = $derived(
 		JSON.stringify({
@@ -45,12 +46,13 @@
 				type: f.type,
 				key: f.key,
 				inList: f.inList,
+				detail: f.detail,
 				options: f.type === 'select' ? f.options.split(',').map((o) => o.trim()).filter(Boolean) : []
 			}))
 		})
 	);
 
-	const add = () => fields.push({ label: '', type: 'text', options: '', inList: true });
+	const add = () => fields.push({ label: '', type: 'text', options: '', inList: true, detail: 'grid' });
 	const remove = (i: number) => fields.splice(i, 1);
 	const move = (i: number, d: number) => {
 		const j = i + d;
@@ -132,6 +134,16 @@
 				<label class="check small inlist" title="Every field always shows when you open an item">
 					<input type="checkbox" bind:checked={f.inList} disabled={i === 0} /> Show in table
 				</label>
+				{#if i > 0}
+					<div class="field">
+						<label for={`f-detail-${i}`}>On the item page</label>
+						<select class="input" id={`f-detail-${i}`} bind:value={f.detail}>
+							<option value="grid">With the details</option>
+							<option value="row">Own row, below</option>
+							<option value="hidden">Hidden</option>
+						</select>
+					</div>
+				{/if}
 				<div class="row tools">
 					<button type="button" class="btn small" onclick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${f.label || 'field'} up`}>↑</button>
 					<button type="button" class="btn small" onclick={() => move(i, 1)} disabled={i === fields.length - 1} aria-label={`Move ${f.label || 'field'} down`}>↓</button>
