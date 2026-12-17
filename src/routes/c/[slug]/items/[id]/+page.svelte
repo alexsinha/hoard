@@ -7,7 +7,7 @@
 	const facts = $derived(
 		data.fields
 			.slice(1)
-			.map((f) => ({ label: f.label, value: f.type === 'boolean' ? (data.item.data[f.key] ? 'Yes' : '') : formatValue(f.type, data.item.data[f.key]), long: f.type === 'longtext' }))
+			.map((f) => ({ label: f.label, value: f.type === 'boolean' ? (data.item.data[f.key] ? 'Yes' : '') : formatValue(f.type, data.item.data[f.key]), long: f.type === 'longtext', link: f.type === 'url' && /^https?:\/\//.test(String(data.item.data[f.key] ?? '')) ? String(data.item.data[f.key]) : null }))
 			.filter((x) => x.value)
 	);
 </script>
@@ -26,7 +26,7 @@
 			{#if data.item.status}<div><span class={`badge ${data.item.status}`}>{STATUS_LABELS[data.item.status]}</span>{#if data.collection.style !== 'log' && data.item.quantity > 1} <span class="small muted">× {data.item.quantity}</span>{/if}</div>{/if}
 			{#if facts.length}
 				<dl class="facts">
-					{#each facts as f (f.label)}<div class:long={f.long}><dt>{f.label}</dt><dd>{f.value}</dd></div>{/each}
+					{#each facts as f (f.label)}<div class:long={f.long}><dt>{f.label}</dt><dd>{#if f.link}<a href={f.link} target="_blank" rel="noreferrer noopener">Open ↗</a>{:else}{f.value}{/if}</dd></div>{/each}
 				</dl>
 			{:else}
 				<p class="muted small">Nothing else filled in yet.</p>

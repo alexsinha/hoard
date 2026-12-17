@@ -64,7 +64,7 @@ export const TEMPLATES: Template[] = [
 		settings: { source: 'metron', formats: ['single'], follow: ['Star Wars'], groupBy: 'series' },
 		fields: [
 			{ label: 'Series', type: 'text' },
-			{ label: 'Issue', type: 'number' },
+			{ label: 'Issue', type: 'text' },
 			{ label: 'Variant', type: 'boolean' },
 			{ label: 'Cover date', type: 'date' },
 			{ label: 'Condition', type: 'select', options: ['Mint', 'Near mint', 'Very fine', 'Fine', 'Good'] },

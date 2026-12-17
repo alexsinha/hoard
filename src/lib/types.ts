@@ -107,6 +107,10 @@ export function formatValue(type: FieldType, v: unknown): string {
 
 /** The item's name: the first field's value, or a fallback. */
 export function itemTitle(fields: Field[], item: Pick<Item, 'data' | 'id'>): string {
+	// Comics are named by series and issue, e.g. "Star Wars (2020) #12".
+	const issue = item.data.issue;
+	if (fields[0]?.key === 'series' && item.data.series && issue !== undefined && issue !== null && issue !== '' && fields.some((f) => f.key === 'issue'))
+		return `${item.data.series} #${issue}`;
 	for (const f of fields) {
 		const v = item.data[f.key];
 		if (v !== undefined && v !== null && v !== '') return formatValue(f.type, v);

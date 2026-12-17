@@ -151,6 +151,14 @@
 					</button>
 				</form>
 			{/if}
+			{#if data.isComics}
+				<a class="btn" href={`/c/${c.slug}/series`}>Add a series</a>
+				<form method="POST" action="?/comicDetails" use:enhance>
+					<button class="btn" disabled={data.enrich?.running} title="Find each issue on Metron and add its cover, writer, dates, cover price, pages, publisher, story title, summary, UPC, IDs and links">
+						{data.enrich?.running ? 'Fetching…' : 'Fetch covers and details'}
+					</button>
+				</form>
+			{/if}
 			<a class="btn" href={`/c/${c.slug}/import`}>Import</a>
 			<a class="btn" href={`/c/${c.slug}/export.csv`}>Export CSV</a>
 			<a class="btn" href={`/c/${c.slug}/settings`} aria-label="Collection settings">⚙ Settings</a>
@@ -164,12 +172,12 @@
 			{#if e.error}
 				<span>{e.error}</span>
 			{:else if e.running}
-				<span>Fetching posters and details from TMDB: {e.done} of {e.total} done.</span>
+				<span>{e.label}: {e.done} of {e.total} done.</span>
 				<span class="bar"><span style:width={`${e.total ? (e.done / e.total) * 100 : 0}%`} style:background={c.color}></span></span>
 			{:else}
-				<span>Done. Updated {e.updated} of {e.total} {e.total === 1 ? 'entry' : 'entries'} that were missing a poster or details.</span>
+				<span>Done. Updated {e.updated} of {e.total} {e.total === 1 ? 'entry' : 'entries'}.</span>
 				{#if e.notFound.length}
-					<details class="small"><summary>{e.notFound.length} not found on TMDB. Check the spelling, then try again.</summary><p class="muted">{e.notFound.join(' · ')}</p></details>
+					<details class="small"><summary>{e.notFound.length} not found. Check the spelling, then try again.</summary><p class="muted">{e.notFound.join(' · ')}</p></details>
 				{/if}
 			{/if}
 		</div>

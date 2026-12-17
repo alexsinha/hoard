@@ -77,7 +77,7 @@ describe('posters and details', () => {
 				});
 			return new Response('nope', { status: 404 });
 		}) as typeof fetch;
-		const status: EnrichStatus = { running: true, total: 0, done: 0, updated: 0, notFound: [], error: null, finishedAt: null };
+		const status: EnrichStatus = { label: 'test', running: true, total: 0, done: 0, updated: 0, notFound: [], error: null, finishedAt: null };
 		await runEnrich(c.id, 'eyJtest', status, f, db);
 		expect(status).toMatchObject({ total: 3, done: 3, updated: 2, notFound: ['Nonexistent Film'] });
 		const item = getItem(a, db)!;

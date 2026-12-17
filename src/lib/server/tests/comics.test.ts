@@ -1,0 +1,113 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import { openDb, setDb, type DB } from '../db';
+import { createCollection, createItem, getItem, listFields, listItems } from '../collections';
+import { addSeries, runComicDetails } from '../comics';
+import { newStatus } from '../jobs';
+import * as metron from '../sources/metron';
+import { itemTitle } from '$lib/types';
+import { TEMPLATES } from '$lib/templates';
+
+let db: DB;
+beforeEach(() => {
+	db = openDb(':memory:');
+	setDb(db);
+});
+
+const make = (name: string) => {
+	const t = TEMPLATES.find((x) => x.name === name)!;
+	return createCollection({ name: t.name, style: t.style, color: t.color, settings: t.settings, fields: t.fields }, db);
+};
+
+const ISSUES = [
+	{ id: 101, number: '1', issue_name: 'Star Wars (2020) #1', cover_date: '2020-03-01', store_date: '2020-01-01', series: { id: 7, name: 'Star Wars', volume: 3, year_began: 2020 } },
+	{ id: 102, number: '2', issue_name: 'Star Wars (2020) #2', cover_date: '2020-04-01', store_date: '2020-02-05', series: { id: 7, name: 'Star Wars', volume: 3, year_began: 2020 } },
+	{ id: 103, number: '3', issue_name: 'Star Wars (2020) #3', cover_date: '2020-05-01', store_date: '2020-03-04', series: { id: 7, name: 'Star Wars', volume: 3, year_began: 2020 } }
+];
+
+/** A fake Metron that only honours the `series` filter, to check the code notices an ignored `series_id`. */
+function fakeMetron(calls: string[] = []) {
+	return (async (input: string | URL | Request) => {
+		const u = new URL(String(input));
+		calls.push(u.pathname + u.search);
+		const p = u.pathname;
+		if (p === '/api/series/7/')
+			return Response.json({ id: 7, name: 'Star Wars', display_name: 'Star Wars (2020)', publisher: { name: 'Marvel' }, series_type: { name: 'Ongoing Series' }, year_began: 2020, issue_count: 3, cv_id: 123, resource_url: 'https://metron.cloud/series/star-wars-2020/' });
+		if (p === '/api/issue/') {
+			if (u.searchParams.get('series') === '7') return Response.json({ results: ISSUES, next: null });
+			if (u.searchParams.get('series_name')) return Response.json({ results: ISSUES.filter((i) => i.number === u.searchParams.get('number')) });
+			return Response.json({ results: [{ ...ISSUES[0], id: 999, series: { id: 50, name: 'Other', volume: 1, year_began: 1999 } }], next: 'more' });
+		}
+		const m = p.match(/^\/api\/issue\/(\d+)\/$/);
+		if (m) {
+			const id = Number(m[1]);
+			return Response.json({
+				id,
+				number: String(id - 100),
+				publisher: { name: 'Marvel' },
+				series: { id: 7, name: 'Star Wars', year_began: 2020 },
+				name: [`Story ${id}`],
+				cover_date: '2020-03-01',
+				store_date: '2020-01-01',
+				price: '4.99',
+				upc: '75960609999',
+				page: 32,
+				desc: 'Luke and friends.',
+				credits: [{ creator: 'Charles Soule', role: [{ name: 'Writer' }] }, { creator: 'Jesus Saiz', role: [{ name: 'Artist' }] }],
+				cv_id: 700000 + id,
+				resource_url: `https://metron.cloud/issue/star-wars-2020-${id - 100}/`,
+				image: null
+			});
+		}
+		return new Response('no', { status: 404 });
+	}) as typeof fetch;
+}
+
+describe('comic series', () => {
+	it('lists a series even when Metron ignores the first filter name', async () => {
+		const issues = await metron.seriesIssues(7, 'u:p', fakeMetron());
+		expect(issues.map((i) => i.number)).toEqual(['1', '2', '3']);
+	});
+
+	it('adds every issue, marks the ticked ones have, and skips ones already there', async () => {
+		const c = make('Star Wars comics');
+		const f = fakeMetron();
+		const series = await metron.seriesInfo(7, 'u:p', f);
+		const issues = await metron.seriesIssues(7, 'u:p', f);
+		expect(addSeries(c.id, series, issues, new Set(['102']), db)).toBe(3);
+		expect(addSeries(c.id, series, issues, new Set(), db)).toBe(0);
+		const items = listItems(c.id, db);
+		expect(items.map((i) => i.status)).toEqual(['missing', 'have', 'missing']);
+		const fields = listFields(c.id, db);
+		expect(itemTitle(fields, items[1])).toBe('Star Wars (2020) #2');
+		expect(items[1].data).toMatchObject({ series: 'Star Wars (2020)', issue: 2, publisher: 'Marvel', metron_id: '102' });
+		expect(fields.find((x) => x.key === 'issue')!.type).toBe('text');
+		expect(fields.find((x) => x.key === 'summary')!.inList).toBe(false);
+	});
+
+	it('fills in details, and matches hand-entered issues by series and number', async () => {
+		const c = make('Star Wars comics');
+		const f = fakeMetron();
+		addSeries(c.id, await metron.seriesInfo(7, 'u:p', f), (await metron.seriesIssues(7, 'u:p', f)).slice(0, 1), new Set(['101']), db);
+		const mine = createItem(c.id, { status: 'have', quantity: 1, data: { series: 'Star Wars (2020)', issue: 3 }, notes: '' }, db);
+		const lost = createItem(c.id, { status: 'have', quantity: 1, data: { series: 'Nope', issue: 1 }, notes: '' }, db);
+		const s = newStatus('test');
+		await runComicDetails(c.id, 'u:p', s, f, db, 0);
+		expect(s).toMatchObject({ total: 3, done: 3, updated: 2, notFound: ['Nope #1'] });
+		const a = listItems(c.id, db)[0];
+		expect(a.data).toMatchObject({
+			writer: 'Charles Soule',
+			story_title: 'Story 101',
+			cover_price: 4.99,
+			page_count: 32,
+			upc: '75960609999',
+			summary: 'Luke and friends.',
+			comic_vine_id: '700101',
+			comic_vine_page: 'https://comicvine.gamespot.com/issue/4000-700101/',
+			metron_page: 'https://metron.cloud/issue/star-wars-2020-1/'
+		});
+		const b = getItem(mine, db)!;
+		expect(b.source_id).toBe('103');
+		expect(b.data.writer).toBe('Charles Soule');
+		expect(getItem(lost, db)!.source_id).toBeNull();
+	});
+});

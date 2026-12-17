@@ -3,7 +3,9 @@ import type { Actions, PageServerLoad } from './$types';
 import { changeQuantity, getCollectionBySlug, getItem, listItems, setItemStatus } from '$lib/server/collections';
 import { firstPhotos } from '$lib/server/photos';
 import { getDb } from '$lib/server/db';
-import { enrichStatus, startEnrich } from '$lib/server/enrich';
+import { startEnrich } from '$lib/server/enrich';
+import { startComicDetails } from '$lib/server/comics';
+import { jobStatus } from '$lib/server/jobs';
 import { compareGroups, groupKeys, groupSpec } from '$lib/grouping';
 import { STATUSES, formatValue, itemTitle, type Status } from '$lib/types';
 
@@ -15,7 +17,8 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 	const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
 	const status = url.searchParams.get('status') ?? 'all';
 	const dateField = fields.find((f) => f.type === 'date');
-	const defaultSort = collection.style === 'log' && dateField ? `-${dateField.key}` : fields[0] ? fields[0].key : 'id';
+	const hasIssue = fields[0]?.key === 'series' && fields.some((f) => f.key === 'issue');
+	const defaultSort = collection.style === 'log' && dateField ? `-${dateField.key}` : hasIssue ? 'issue' : fields[0] ? fields[0].key : 'id';
 	const sort = url.searchParams.get('sort') ?? defaultSort;
 	const view = url.searchParams.get('view') ?? (collection.style === 'log' ? 'table' : 'grid');
 
@@ -92,12 +95,18 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		columns: listed.map((f, n) => ({ label: f.label, weight: n === 0 ? 3 : COLUMN_WEIGHT[f.type] })),
 		grouped: !!spec,
 		canEnrich: collection.settings.source === 'tmdb',
-		enrich: enrichStatus(collection.id),
+		isComics: collection.settings.source === 'metron',
+		enrich: jobStatus(collection.id),
 		noun: collection.settings.source === 'tmdb' ? ['movie', 'movies'] : ['item', 'items']
 	};
 };
 
 export const actions: Actions = {
+	comicDetails: async ({ params }) => {
+		const collection = getCollectionBySlug(params.slug);
+		if (!collection) return fail(404);
+		startComicDetails(collection.id);
+	},
 	enrich: async ({ params }) => {
 		const collection = getCollectionBySlug(params.slug);
 		if (!collection) return fail(404);

@@ -2,7 +2,8 @@ import { getDb, type DB } from './db';
 import { getCollection, getItem, listFields, listItems } from './collections';
 import { fieldKey } from './collections';
 import { listPhotos, savePhoto } from './photos';
-import { SourceError, downloadCover, tokenFor, type Fetch } from './sources';
+import { downloadCover, tokenFor, type Fetch } from './sources';
+import { failJob, startJob, type JobStatus } from './jobs';
 import * as tmdb from './sources/tmdb';
 import type { Field, FieldType, Item } from '$lib/types';
 
@@ -19,19 +20,7 @@ export const MOVIE_DETAIL_FIELDS: { label: string; type: FieldType }[] = [
 
 const DETAILS_VERSION = 2;
 
-export interface EnrichStatus {
-	running: boolean;
-	total: number;
-	done: number;
-	updated: number;
-	notFound: string[];
-	error: string | null;
-	finishedAt: number | null;
-}
-
-const jobs = new Map<number, EnrichStatus>();
-
-export const enrichStatus = (collectionId: number): EnrichStatus | null => jobs.get(collectionId) ?? null;
+export type EnrichStatus = JobStatus;
 
 export function ensureDetailFields(collectionId: number, db: DB = getDb()): Field[] {
 	const fields = listFields(collectionId, db);
@@ -83,27 +72,12 @@ export async function matchMovie(title: string, years: (number | null)[], token:
 	return id;
 }
 
-/** Fills posters and details for every item missing either. Runs in the background; poll enrichStatus. */
-export function startEnrich(collectionId: number, f: Fetch = fetch, db: DB = getDb()): EnrichStatus {
-	const running = jobs.get(collectionId);
-	if (running?.running) return running;
-	const status: EnrichStatus = { running: true, total: 0, done: 0, updated: 0, notFound: [], error: null, finishedAt: null };
-	jobs.set(collectionId, status);
+/** Fills posters and details for every item missing either. Runs in the background; see jobStatus. */
+export function startEnrich(collectionId: number, f: Fetch = fetch, db: DB = getDb()): JobStatus {
+	const label = 'Fetching posters and details from TMDB';
 	const token = tokenFor('tmdb');
-	if (!token) {
-		Object.assign(status, { running: false, error: 'Add your TMDB key in Settings first.', finishedAt: Date.now() });
-		return status;
-	}
-	runEnrich(collectionId, token, status, f, db)
-		.catch((e) => {
-			status.error = e instanceof SourceError ? e.message : 'Something went wrong talking to TMDB. Try again in a bit.';
-			if (!(e instanceof SourceError)) console.error('[hoard] poster fetch failed', e);
-		})
-		.finally(() => {
-			status.running = false;
-			status.finishedAt = Date.now();
-		});
-	return status;
+	if (!token) return failJob(collectionId, label, 'Add your TMDB key in Settings first.');
+	return startJob(collectionId, label, (status) => runEnrich(collectionId, token, status, f, db));
 }
 
 export async function runEnrich(collectionId: number, token: string, status: EnrichStatus, f: Fetch, db: DB = getDb()) {

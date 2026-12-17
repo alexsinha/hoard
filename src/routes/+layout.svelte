@@ -51,7 +51,7 @@
 		<main>
 			<form class="search" method="GET" action="/search" role="search">
 				<label class="sr-only" for="global-q">Search all collections</label>
-				<input id="global-q" class="input" name="q" placeholder="Search everything you own" value={page.url.searchParams.get('q') ?? ''} />
+				<input id="global-q" class="input" name="q" placeholder="Search everything you own" value={page.url.pathname === '/search' ? (page.url.searchParams.get('q') ?? '') : ''} />
 			</form>
 			{@render children()}
 		</main>
