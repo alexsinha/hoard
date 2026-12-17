@@ -320,3 +320,14 @@ export function searchItems(q: string, limit = 50, db: DB = getDb()) {
 export function undoImport(collectionId: number, batch: string, db: DB = getDb()): number {
 	return db.prepare('DELETE FROM items WHERE collection_id = ? AND import_batch = ?').run(collectionId, batch).changes;
 }
+
+/** Moves a collection one place up (-1) or down (1) in the side menu. */
+export function moveCollection(slug: string, dir: -1 | 1, db: DB = getDb()) {
+	const rows = db.prepare('SELECT id, slug FROM collections ORDER BY position, id').all() as { id: number; slug: string }[];
+	const i = rows.findIndex((r) => r.slug === slug);
+	const j = i + dir;
+	if (i < 0 || j < 0 || j >= rows.length) return;
+	[rows[i], rows[j]] = [rows[j], rows[i]];
+	const set = db.prepare('UPDATE collections SET position = ? WHERE id = ?');
+	db.transaction(() => rows.forEach((r, n) => set.run(n, r.id)))();
+}

@@ -20,7 +20,8 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 	const hasIssue = fields[0]?.key === 'series' && fields.some((f) => f.key === 'issue');
 	const defaultSort = collection.style === 'log' && dateField ? `-${dateField.key}` : hasIssue ? 'issue' : fields[0] ? fields[0].key : 'id';
 	const sort = url.searchParams.get('sort') ?? defaultSort;
-	const view = url.searchParams.get('view') ?? (collection.style === 'log' ? 'table' : 'grid');
+	const savedView = collection.settings.defaultView;
+	const view = url.searchParams.get('view') ?? (savedView === 'grid' || savedView === 'table' ? savedView : collection.style === 'log' ? 'table' : 'grid');
 
 	const all = listItems(collection.id);
 	const photos = firstPhotos(collection.id);

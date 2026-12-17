@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import CollectionIcon from '$lib/components/CollectionIcon.svelte';
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
@@ -13,6 +14,7 @@
 		collapsed = !collapsed;
 		document.cookie = `hoard_nav=${collapsed ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
 	}
+	let reordering = $state(false);
 </script>
 
 <svelte:head>
@@ -35,11 +37,27 @@
 			</div>
 			<a class="nav" class:on={active('/')} href="/" title="Home">{@render icon('M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z')}<span class="label">Home</span></a>
 			<a class="nav" class:on={active('/releases')} href="/releases" title="New releases">{@render icon('M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0')}<span class="label">New releases</span>{#if data.newReleases}<span class="count label">{data.newReleases}</span>{/if}</a>
-			<p class="eyebrow muted group label">Collections</p>
-			{#each data.collections as c (c.slug)}
-				<a class="nav" class:on={active(`/c/${c.slug}`)} href={`/c/${c.slug}`} title={c.name}>
-					<span class="cic"><CollectionIcon icon={c.icon} color={c.color} size={18} /></span><span class="label">{c.name}</span>
-				</a>
+			<div class="group label grouphead">
+				<p class="eyebrow muted">Collections</p>
+				{#if data.collections.length > 1}
+					<button class="reorder" onclick={() => (reordering = !reordering)} aria-pressed={reordering}>{reordering ? 'Done' : 'Reorder'}</button>
+				{/if}
+			</div>
+			{#each data.collections as c, i (c.slug)}
+				{#if reordering && !collapsed}
+					<div class="nav moving">
+						<span class="cic"><CollectionIcon icon={c.icon} color={c.color} size={18} /></span><span class="label">{c.name}</span>
+						<form method="POST" action="/collections/order?/move" use:enhance class="arrows">
+							<input type="hidden" name="slug" value={c.slug} />
+							<button name="dir" value="-1" disabled={i === 0} aria-label={`Move ${c.name} up`}>↑</button>
+							<button name="dir" value="1" disabled={i === data.collections.length - 1} aria-label={`Move ${c.name} down`}>↓</button>
+						</form>
+					</div>
+				{:else}
+					<a class="nav" class:on={active(`/c/${c.slug}`)} href={`/c/${c.slug}`} title={c.name}>
+						<span class="cic"><CollectionIcon icon={c.icon} color={c.color} size={18} /></span><span class="label">{c.name}</span>
+					</a>
+				{/if}
 			{/each}
 			<a class="nav" class:on={active('/c/new')} href="/c/new" title="New collection">{@render icon('M12 5v14M5 12h14')}<span class="label">New collection</span></a>
 			<div class="foot">
@@ -61,6 +79,15 @@
 {/if}
 
 <style>
+	.grouphead { display: flex; align-items: center; justify-content: space-between; }
+	.grouphead .eyebrow { margin: 0; }
+	.reorder { font: inherit; font-size: 11px; background: none; border: 0; color: var(--accent-text); cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+	.reorder:hover { text-decoration: underline; }
+	.moving { cursor: default; }
+	.arrows { margin-left: auto; display: flex; gap: 2px; }
+	.arrows button { width: 26px; height: 26px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 6px; cursor: pointer; font-size: 13px; }
+	.arrows button:disabled { opacity: 0.3; cursor: default; }
+	.arrows button:hover:not(:disabled) { border-color: var(--accent); }
 	.cic { width: 20px; display: inline-grid; place-items: center; flex: none; }
 	.count { margin-left: auto; background: var(--accent-soft); color: var(--accent-text); border-radius: 999px; padding: 0 8px; font-size: 12px; line-height: 20px; }
 	.shell {

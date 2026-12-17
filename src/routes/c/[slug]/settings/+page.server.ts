@@ -47,7 +47,7 @@ export const actions: Actions = {
 		const v = String(f.get('groupBy') ?? '');
 		const allowed = groupOptions(listFields(c.id)).map((o) => o.value);
 		if (!allowed.includes(v)) return fail(400, { displayError: 'Pick one of the listed fields.' });
-		const settings = { ...c.settings, groupBy: v, hideTitleOnImage: f.get('hideTitleOnImage') === 'on' };
+		const settings = { ...c.settings, groupBy: v, hideTitleOnImage: f.get('hideTitleOnImage') === 'on', defaultView: f.get('defaultView') === 'table' ? 'table' : 'grid' };
 		getDb().prepare('UPDATE collections SET settings = ? WHERE id = ?').run(JSON.stringify(settings), c.id);
 		return { displaySaved: true };
 	},

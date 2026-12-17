@@ -6,6 +6,7 @@
 	const c = $derived(data.collection);
 	type Price = { from: string; monthlyFee: number; ticketPrice: number };
 	const regal = $derived((c.settings as { regal?: { prices: Price[] } }).regal);
+	const currentView = $derived((c.settings as { defaultView?: string }).defaultView ?? (c.style === 'log' ? 'table' : 'grid'));
 	const currentGroup = $derived.by(() => {
 		const spec = groupSpec(c, data.fields);
 		return spec ? (spec.mode === 'value' ? spec.field.key : `${spec.field.key}:${spec.mode}`) : '';
@@ -42,6 +43,13 @@
 				<label for="groupBy">Group by</label>
 				<select class="input" id="groupBy" name="groupBy">
 					{#each groupOptions(data.fields) as o (o.value)}<option value={o.value} selected={o.value === currentGroup}>{o.label}</option>{/each}
+				</select>
+			</div>
+			<div class="field">
+				<label for="defaultView">Show as</label>
+				<select class="input" id="defaultView" name="defaultView">
+					<option value="grid" selected={currentView === 'grid'}>Grid</option>
+					<option value="table" selected={currentView === 'table'}>Table</option>
 				</select>
 			</div>
 			<label class="check" style="padding-bottom: 10px"><input type="checkbox" name="hideTitleOnImage" checked={!!(c.settings as { hideTitleOnImage?: boolean }).hideTitleOnImage} /> Hide the title on items that have a picture</label>
