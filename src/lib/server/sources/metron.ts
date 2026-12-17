@@ -317,8 +317,8 @@ export async function issueDetail(id: number, token: string, f: Fetch = fetch, p
 		number: string;
 		publisher?: { name: string } | null;
 		series?: { id: number; name: string; year_began?: number; series_type?: { name: string } } | null;
-		story_titles?: string[];
-		name?: string[] | string;
+		story_titles?: unknown;
+		name?: unknown;
 		title?: string;
 		cover_date?: string | null;
 		store_date?: string | null;
@@ -332,7 +332,11 @@ export async function issueDetail(id: number, token: string, f: Fetch = fetch, p
 		resource_url?: string | null;
 		image?: string | null;
 	}>(`issue/${id}`, {}, token, f, patient);
-	const titles = j.story_titles ?? (Array.isArray(j.name) ? j.name : j.name ? [j.name] : []);
+	// Story titles come as `name: ["..."]`; accept the other shapes Metron and its clients have used too.
+	const asTitles = (v: unknown): string[] =>
+		Array.isArray(v) ? v.flatMap(asTitles) : typeof v === 'string' ? [v.trim()] : v && typeof v === 'object' && 'name' in v ? asTitles((v as { name: unknown }).name) : [];
+	const titles = [...asTitles(j.story_titles), ...asTitles(j.name)].filter(Boolean);
+	if (!titles.length) console.log(`[hoard] metron issue ${id}: no story title (name=${JSON.stringify(j.name ?? null).slice(0, 120)}, fields: ${Object.keys(j).join(',')})`);
 	const writers = (j.credits ?? []).filter((c) => c.role?.some((r) => WRITER_ROLES.includes(r.name.toLowerCase()))).map((c) => c.creator);
 	const num = Number(j.number);
 	const price = j.price === null || j.price === undefined || j.price === '' ? undefined : Number(j.price);
@@ -340,7 +344,7 @@ export async function issueDetail(id: number, token: string, f: Fetch = fetch, p
 	const values: Record<string, unknown> = {
 		series,
 		issue: Number.isFinite(num) && j.number.trim() !== '' ? num : j.number,
-		story_title: titles.filter(Boolean).join('; ') || j.title || undefined,
+		story_title: [...new Set(titles)].join('; ') || j.title || undefined,
 		writer: [...new Set(writers)].join(', ') || undefined,
 		cover_date: j.cover_date ?? undefined,
 		store_date: j.store_date ?? undefined,

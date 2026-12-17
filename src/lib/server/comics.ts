@@ -26,7 +26,7 @@ export const COMIC_FIELDS: { label: string; type: FieldType; inList: boolean }[]
 ];
 
 /** Bump when Metron details gain new fields, so existing issues are filled in once more. */
-const DETAILS_VERSION = 1;
+const DETAILS_VERSION = 2;
 
 export function ensureComicFields(collectionId: number, db: DB = getDb()) {
 	const fields = listFields(collectionId, db);
