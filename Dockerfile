@@ -22,6 +22,7 @@ RUN usermod -u 1001 node 2>/dev/null; groupmod -g 1001 node 2>/dev/null; \
 COPY --from=build --chown=99:100 /app/build ./build
 COPY --from=build --chown=99:100 /app/node_modules ./node_modules
 COPY --from=build --chown=99:100 /app/package.json ./
+COPY --chown=99:100 scripts/reset-account.mjs ./scripts/
 USER 99:100
 VOLUME /data
 EXPOSE 3000

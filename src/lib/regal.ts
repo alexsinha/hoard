@@ -38,7 +38,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
  * start date for the first month), counting only up to the current month. Visits before the plan started are
  * valued at the earliest ticket price but don't count toward savings.
  */
-export function regalStats(visitDates: string[], prices: PriceRow[], today = new Date().toISOString().slice(0, 10)): YearStat[] {
+export function regalStats(visitDates: string[], prices: PriceRow[], today = new Date().toLocaleDateString('en-CA')): YearStat[] {
 	if (!prices.length) return [];
 	const first = sorted(prices)[0];
 	const start = first.from;

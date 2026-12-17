@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>hoard</Name>
+  <Repository>ghcr.io/alexsinha/hoard:latest</Repository>
+  <Registry>https://github.com/alexsinha/hoard/pkgs/container/hoard</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/alexsinha/hoard</Support>
+  <Project>https://github.com/alexsinha/hoard</Project>
+  <Overview>Hoard tracks anything you collect: movies, theater visits, comics, novels, pins, ornaments. Sign-in needs a password and two-factor. On first start, the log shows a one-time setup code; open /setup and enter it.</Overview>
+  <Category>Tools: Productivity:</Category>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <TemplateURL/>
+  <Icon/>
+  <ExtraParams>--security-opt no-new-privileges:true --cap-drop ALL --memory 1g</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>The appdata folder must be writable by nobody:users (99:100), the Unraid default.</Requires>
+  <Config Name="Web port" Target="3000" Default="3000" Mode="tcp" Description="Port on the server for Hoard's web page. SWAG points here." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/hoard" Mode="rw" Description="Database, photos and nightly backups." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/hoard</Config>
+  <Config Name="ORIGIN" Target="ORIGIN" Default="" Mode="" Description="The address you open Hoard at, exactly as the browser shows it, e.g. https://hoard.example.com. Sign-in is rejected if this is wrong." Type="Variable" Display="always" Required="true" Mask="false">https://hoard.example.com</Config>
+  <Config Name="TZ" Target="TZ" Default="America/Chicago" Mode="" Description="Time zone for nightly backups and release checks." Type="Variable" Display="always" Required="false" Mask="false">America/Chicago</Config>
+  <Config Name="SETUP_TOKEN" Target="SETUP_TOKEN" Default="" Mode="" Description="Optional. A setup code of your own for the first account, instead of reading it from the log. Clear it after setup." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+</Container>

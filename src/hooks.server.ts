@@ -12,6 +12,12 @@ const PUBLIC = ['/login', '/setup', '/health'];
 if (!building) {
 	scheduleBackups();
 	scheduleReleaseChecks();
+	if (!process.env.ORIGIN && process.env.NODE_ENV === 'production') {
+		console.warn('[hoard] ORIGIN is not set. Set it to the address you open Hoard at (e.g. https://hoard.example.com), or sign-in forms will be rejected.');
+	}
+	if (process.env.ADDRESS_HEADER) {
+		console.warn('[hoard] ADDRESS_HEADER is set; remove it. Hoard reads CF-Connecting-IP and X-Real-IP itself, and ADDRESS_HEADER breaks sign-in from your LAN.');
+	}
 	if (userCount() === 0) {
 		console.log(`[hoard] No account yet. Open /setup and enter this setup code: ${getSetupToken()}`);
 	}

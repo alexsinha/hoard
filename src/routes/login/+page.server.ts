@@ -1,3 +1,4 @@
+import { clientIp } from '$lib/server/ip';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { checkCredentials, clearFailures, createSession, isLocked, lockScopes, recordFailure, PENDING_MFA_MS, SESSION_MAX_MS } from '$lib/server/auth';
@@ -12,7 +13,7 @@ export const actions: Actions = {
 		const f = await request.formData();
 		const username = String(f.get('username') ?? '').slice(0, 64);
 		const password = String(f.get('password') ?? '').slice(0, 256);
-		const ip = getClientAddress();
+		const ip = clientIp(request, getClientAddress);
 		const scopes = lockScopes(username, ip);
 		if (isLocked(scopes)) {
 			return fail(429, { username, error: 'Too many wrong tries. Sign-in is paused for 15 minutes.' });

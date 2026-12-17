@@ -1,3 +1,4 @@
+import { clientIp } from '$lib/server/ip';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { checkTotp, clearFailures, completeMfa, isLocked, lockScopes, recordFailure, useRecoveryCode, SESSION_MAX_MS } from '$lib/server/auth';
@@ -14,7 +15,7 @@ export const actions: Actions = {
 		const f = await request.formData();
 		const code = String(f.get('code') ?? '').slice(0, 32);
 		const recovery = f.get('mode') === 'recovery';
-		const scopes = lockScopes(locals.user.username, getClientAddress());
+		const scopes = lockScopes(locals.user.username, clientIp(request, getClientAddress));
 		if (isLocked(scopes)) return fail(429, { recovery, error: 'Too many wrong tries. Sign-in is paused for 15 minutes.' });
 		const ok = recovery ? useRecoveryCode(locals.user.id, code) : checkTotp(locals.user.id, code);
 		if (!ok) {

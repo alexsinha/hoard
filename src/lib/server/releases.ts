@@ -22,8 +22,10 @@ export interface Release {
 export const followed = (c: Collection): string[] =>
 	Array.isArray(c.settings.follow) ? (c.settings.follow as unknown[]).map(String).filter(Boolean) : [];
 
-const today = () => new Date().toISOString().slice(0, 10);
-const daysAgo = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
+// en-CA formats as YYYY-MM-DD in the server's time zone (TZ).
+const ymd = (d: Date) => d.toLocaleDateString('en-CA');
+const today = () => ymd(new Date());
+const daysAgo = (n: number) => ymd(new Date(Date.now() - n * 86400_000));
 
 export function saveReleases(collectionId: number, results: SourceResult[], db: DB = getDb()): number {
 	const owned = db.prepare('SELECT 1 FROM items WHERE collection_id = ? AND source = ? AND source_id = ?');

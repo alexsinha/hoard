@@ -11,12 +11,14 @@ Built with SvelteKit and SQLite. Runs as one Docker container with one data fold
 
 ## Run it
 
+On Unraid with SWAG and Cloudflare, follow [deploy/UNRAID.md](deploy/UNRAID.md). Plain Docker:
+
 ```sh
 docker run -d --name hoard \
   -p 3000:3000 \
   -v /mnt/user/appdata/hoard:/data \
   -e ORIGIN=https://hoard.example.com \
-  -e ADDRESS_HEADER=CF-Connecting-IP \
+  -e TZ=America/Chicago \
   ghcr.io/alexsinha/hoard:latest
 ```
 
