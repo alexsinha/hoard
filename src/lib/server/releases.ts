@@ -1,7 +1,7 @@
 import { getDb, type DB } from './db';
 import { listCollections } from './collections';
 import { setSetting } from './settings';
-import { formatsOf, sourceFor, tokenFor, SourceError, type Fetch, type SourceResult } from './sources';
+import { formatsOf, limitOf, sourceFor, tokenFor, SourceError, type Fetch, type SourceResult } from './sources';
 import * as metron from './sources/metron';
 import * as hardcover from './sources/hardcover';
 import type { Collection } from '$lib/types';
@@ -60,7 +60,7 @@ export async function refreshReleases(f: Fetch = fetch, db: DB = getDb()): Promi
 		try {
 			let results: SourceResult[] = [];
 			if (source === 'metron') {
-				for (const n of names) results.push(...(await metron.upcoming(n, daysAgo(7), token, formatsOf(c), f)));
+				for (const n of names) results.push(...(await metron.upcoming(n, daysAgo(7), token, formatsOf(c), f, limitOf(c))));
 			} else {
 				results = await hardcover.upcoming(names, today(), token, f);
 			}

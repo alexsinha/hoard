@@ -42,8 +42,18 @@ export async function search(source: SourceId, q: string, c: Collection, f: Fetc
 	const token = tokenFor(source);
 	if (!token) throw new SourceError(`Add your ${SOURCE_INFO[source].name} key in Settings to search ${SOURCE_INFO[source].what}.`);
 	if (source === 'tmdb') return tmdb.search(q, token, f);
-	if (source === 'metron') return metron.search(q, token, formatsOf(c), f);
+	if (source === 'metron') return metron.search(q, token, formatsOf(c), f, limitOf(c));
 	return hardcover.search(q, token, f);
+}
+
+/** The collection's "series must contain" text and allowed publishers. */
+export function limitOf(c: Collection): metron.SeriesLimit {
+	const pubs = c.settings.publishers;
+	return {
+		contains: typeof c.settings.seriesContains === 'string' ? c.settings.seriesContains : '',
+		publishers: Array.isArray(pubs) ? pubs.map(String).filter(Boolean) : [],
+		sinceYear: Number(c.settings.sinceYear) || 0
+	};
 }
 
 export function formatsOf(c: Collection): metron.FormatFilter {

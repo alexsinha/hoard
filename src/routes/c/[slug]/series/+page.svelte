@@ -1,7 +1,17 @@
 <script lang="ts">
 	let { data } = $props();
 	const c = $derived(data.collection);
-	const PUBLISHERS = ['Marvel', 'DC Comics', 'Dark Horse Comics', 'Image', 'IDW Publishing', 'BOOM! Studios', 'Dynamite Entertainment', 'Titan Comics'];
+	const ALL_PUBLISHERS = ['Marvel', 'DC Comics', 'Dark Horse Comics', 'Image', 'IDW Publishing', 'BOOM! Studios', 'Dynamite Entertainment', 'Titan Comics'];
+	const PUBLISHERS = $derived(data.limit.publishers.length ? data.limit.publishers : ALL_PUBLISHERS);
+	const limitText = $derived(
+		[
+			data.limit.contains && `names containing “${data.limit.contains}”`,
+			data.limit.publishers.length && `from ${data.limit.publishers.join(', ')}`,
+			data.limit.sinceYear && `started in ${data.limit.sinceYear} or later`
+		]
+			.filter(Boolean)
+			.join(', ')
+	);
 </script>
 
 <svelte:head><title>Add a series · {c.name} · Hoard</title></svelte:head>
@@ -10,6 +20,10 @@
 	<p class="small"><a href={`/c/${c.slug}`}>← {c.name}</a></p>
 	<h1>Add a series</h1>
 	<p class="muted">Find a series on Metron, then add every issue and tick the ones you have.</p>
+
+	{#if limitText}
+		<p class="small muted">Only showing series {limitText}. Change this in <a href={`/c/${c.slug}/settings#lookups`}>collection settings</a>.</p>
+	{/if}
 
 	{#if !data.hasKey}
 		<div class="notice">Add your Metron login in <a href="/settings#keys">Settings</a> first.</div>
@@ -22,7 +36,7 @@
 		</div>
 		<div class="field">
 			<label for="publisher">Publisher</label>
-			<input class="input" id="publisher" name="publisher" value={data.publisher} list="publishers" placeholder="Any publisher" disabled={!data.hasKey} />
+			<input class="input" id="publisher" name="publisher" value={data.publisher} list="publishers" placeholder={data.limit.publishers.length ? "Any allowed publisher" : "Any publisher"} disabled={!data.hasKey} />
 			<datalist id="publishers">{#each PUBLISHERS as p (p)}<option value={p}></option>{/each}</datalist>
 		</div>
 		<button class="btn primary" disabled={!data.hasKey}>Search</button>

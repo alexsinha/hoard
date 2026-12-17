@@ -86,26 +86,50 @@ export function toResult(i: BaseIssue, type: string): SourceResult {
 	};
 }
 
-async function withTypes(issues: BaseIssue[], want: FormatFilter, token: string, f: Fetch) {
+/** A collection's limits on which series count: names containing some text, and only some publishers. */
+export interface SeriesLimit {
+	contains: string;
+	publishers: string[];
+	/** Only series that began in or after this year (0 = any). */
+	sinceYear: number;
+}
+export const NO_LIMIT: SeriesLimit = { contains: '', publishers: [], sinceYear: 0 };
+/** Series with no known start year are let through. */
+export const yearAllowed = (year: number | null | undefined, limit: SeriesLimit) => !limit.sinceYear || !year || year >= limit.sinceYear;
+
+const lc = (s: string) => s.trim().toLowerCase();
+export const nameAllowed = (name: string, limit: SeriesLimit) => !limit.contains.trim() || lc(name).includes(lc(limit.contains));
+/** "Marvel" allows "Marvel" and "Marvel Comics"; an empty list allows everyone. */
+export const publisherAllowed = (publisher: string, limit: SeriesLimit) =>
+	!limit.publishers.length || limit.publishers.some((p) => lc(p) && (lc(publisher).includes(lc(p)) || lc(p).includes(lc(publisher)) && lc(publisher) !== ''));
+
+async function withTypes(issues: BaseIssue[], want: FormatFilter, token: string, f: Fetch, limit: SeriesLimit = NO_LIMIT) {
 	const out: SourceResult[] = [];
 	for (const i of issues) {
-		const type = await seriesType(i.series.id, token, f);
+		if (!nameAllowed(i.series.name, limit) || !yearAllowed(i.series.year_began, limit)) continue;
+		let type: string;
+		if (limit.publishers.length) {
+			// The issue list doesn't name the publisher, so look at the (cached) series.
+			const info = await seriesInfo(i.series.id, token, f);
+			if (!publisherAllowed(info.publisher, limit)) continue;
+			type = info.type;
+		} else type = await seriesType(i.series.id, token, f);
 		if (matchesFormat(type, want)) out.push(toResult(i, type));
 	}
 	return out;
 }
 
 /** "Hellboy 3" looks for issue 3 of series named like Hellboy. */
-export async function search(q: string, token: string, want: FormatFilter, f: Fetch = fetch): Promise<SourceResult[]> {
+export async function search(q: string, token: string, want: FormatFilter, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT): Promise<SourceResult[]> {
 	const m = q.trim().match(/^(.*?)\s*#?(\d+[A-Za-z]?)?$/);
 	const params: Record<string, string> = { series_name: (m?.[1] || q).trim() };
 	if (m?.[2]) params.number = m[2];
 	const data = await get<{ results: BaseIssue[] }>('issue', params, token, f);
-	return withTypes(data.results.slice(0, 20), want, token, f);
+	return withTypes(data.results.slice(0, 20), want, token, f, limit);
 }
 
 /** Issues in stores from `after` on, for series whose names contain `seriesName`, filtered by format. */
-export async function upcoming(seriesName: string, after: string, token: string, want: FormatFilter, f: Fetch = fetch): Promise<SourceResult[]> {
+export async function upcoming(seriesName: string, after: string, token: string, want: FormatFilter, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT): Promise<SourceResult[]> {
 	const issues: BaseIssue[] = [];
 	let page = 1;
 	for (;;) {
@@ -119,7 +143,7 @@ export async function upcoming(seriesName: string, after: string, token: string,
 		if (!data.next || page >= 5) break;
 		page++;
 	}
-	return withTypes(issues, want, token, f);
+	return withTypes(issues, want, token, f, limit);
 }
 
 /* ---------- series and full issue details ---------- */
@@ -148,16 +172,21 @@ export interface SeriesHit {
 }
 
 /** Series whose names contain `q`, optionally only from one publisher. */
-export async function searchSeries(q: string, publisher: string, token: string, f: Fetch = fetch): Promise<SeriesHit[]> {
-	const params: Record<string, string> = { name: q.trim() };
-	if (publisher.trim()) params.publisher_name = publisher.trim();
-	const data = await get<{ results: { id: number; series?: string; display_name?: string; name?: string; year_began?: number; issue_count?: number }[] }>(
-		'series',
-		params,
-		token,
-		f
-	);
-	return data.results.slice(0, 50).map((r) => ({
+export async function searchSeries(q: string, publisher: string, token: string, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT): Promise<SeriesHit[]> {
+	// One search per allowed publisher (or the one picked), merged; names must hold the collection's text.
+	const pubs = publisher.trim() ? [publisher.trim()] : limit.publishers.length ? limit.publishers : [''];
+	type Row = { id: number; series?: string; display_name?: string; name?: string; year_began?: number; issue_count?: number };
+	const rows = new Map<number, Row>();
+	for (const p of pubs.slice(0, 6)) {
+		const params: Record<string, string> = { name: q.trim() };
+		if (p) params.publisher_name = p;
+		const data = await get<{ results: Row[] }>('series', params, token, f);
+		for (const r of data.results) rows.set(r.id, r);
+	}
+	return [...rows.values()]
+		.filter((r) => nameAllowed(r.series ?? r.display_name ?? r.name ?? '', limit) && yearAllowed(r.year_began, limit))
+		.slice(0, 50)
+		.map((r) => ({
 		id: r.id,
 		name: r.series ?? r.display_name ?? r.name ?? `Series ${r.id}`,
 		yearBegan: r.year_began ?? null,

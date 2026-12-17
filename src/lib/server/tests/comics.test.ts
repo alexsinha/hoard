@@ -111,3 +111,58 @@ describe('comic series', () => {
 		expect(getItem(lost, db)!.source_id).toBeNull();
 	});
 });
+
+describe('series limits', () => {
+	const SERIES = [
+		{ id: 1, series: 'Star Wars (1977)', year_began: 1977, issue_count: 107, publisher: 'Marvel' },
+		{ id: 2, series: 'Star Wars (2015)', year_began: 2015, issue_count: 75, publisher: 'Marvel' },
+		{ id: 3, series: 'Star Wars: Darth Vader (2020)', year_began: 2020, issue_count: 50, publisher: 'Marvel' },
+		{ id: 4, series: 'Star Wars Adventures (2017)', year_began: 2017, issue_count: 30, publisher: 'IDW Publishing' },
+		{ id: 5, series: 'Hellboy (1994)', year_began: 1994, issue_count: 5, publisher: 'Dark Horse Comics' }
+	];
+	const fake = (calls: string[]) =>
+		(async (input: string | URL | Request) => {
+			const u = new URL(String(input));
+			calls.push(u.pathname + u.search);
+			if (u.pathname === '/api/series/') {
+				const pub = u.searchParams.get('publisher_name')?.toLowerCase();
+				return Response.json({ results: SERIES.filter((s) => !pub || s.publisher.toLowerCase().includes(pub)) });
+			}
+			const m = u.pathname.match(/^\/api\/series\/(\d+)\/$/);
+			if (m) {
+				const s = SERIES.find((x) => x.id === Number(m[1]))!;
+				return Response.json({ id: s.id, name: s.series.replace(/ \(\d+\)$/, ''), publisher: { name: s.publisher }, series_type: { name: 'Ongoing Series' }, year_began: s.year_began });
+			}
+			if (u.pathname === '/api/issue/')
+				return Response.json({
+					results: SERIES.map((s, i) => ({ id: 500 + i, number: '1', issue_name: `${s.series} #1`, cover_date: '2026-12-01', store_date: '2026-12-20', series: { id: s.id, name: s.series.replace(/ \(\d+\)$/, ''), volume: 1, year_began: s.year_began } })),
+					next: null
+				});
+			return new Response('no', { status: 404 });
+		}) as typeof fetch;
+
+	it('only offers series with the text, from the allowed publishers, started late enough', async () => {
+		const calls: string[] = [];
+		const limit = { contains: 'star wars', publishers: ['Marvel', 'Dark Horse'], sinceYear: 2015 };
+		const hits = await metron.searchSeries('Star', '', 'k', fake(calls), limit);
+		expect(hits.map((h) => h.id).sort()).toEqual([2, 3]);
+		expect(calls.filter((c) => c.startsWith('/api/series/?')).length).toBe(2); // one search per publisher
+	});
+
+	it('filters lookups and new releases the same way', async () => {
+		const limit = { contains: 'Star Wars', publishers: ['Marvel'], sinceYear: 2015 };
+		const found = await metron.search('Star Wars 1', 'k', 'any', fake([]), limit);
+		expect(found.map((r) => r.values.series).sort()).toEqual(['Star Wars (2015)', 'Star Wars: Darth Vader (2020)']);
+		const up = await metron.upcoming('Star Wars', '2026-12-01', 'k', 'any', fake([]), limit);
+		expect(up.length).toBe(2);
+		const none = await metron.upcoming('Star Wars', '2026-12-01', 'k', 'any', fake([]));
+		expect(none.length).toBe(5);
+	});
+
+	it('reads the limits from collection settings', async () => {
+		const { limitOf } = await import('../sources');
+		const c = make('Star Wars comics');
+		expect(limitOf({ ...c, settings: { ...c.settings, seriesContains: 'Star Wars', publishers: ['Marvel'], sinceYear: 2015 } })).toEqual({ contains: 'Star Wars', publishers: ['Marvel'], sinceYear: 2015 });
+		expect(limitOf({ ...c, settings: {} })).toEqual(metron.NO_LIMIT);
+	});
+});

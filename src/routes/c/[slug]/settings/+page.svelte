@@ -13,7 +13,7 @@
 	});
 	// svelte-ignore state_referenced_locally
 	let prices = $state<Price[]>(regal ? [...regal.prices] : []);
-	const settings = $derived(c.settings as { source?: string; formats?: string[]; follow?: string[] });
+	const settings = $derived(c.settings as { source?: string; formats?: string[]; follow?: string[]; seriesContains?: string; publishers?: string[]; sinceYear?: number });
 	// svelte-ignore state_referenced_locally
 	let source = $state((c.settings as { source?: string }).source ?? '');
 </script>
@@ -57,7 +57,7 @@
 		</form>
 	</section>
 
-	<section class="card stack">
+	<section class="card stack" id="lookups">
 		<h2>Lookups and new releases</h2>
 		<p class="muted small">Where Hoard looks things up when you add an item, and which new releases it watches for.</p>
 		{#if form?.lookupsSaved}<p class="notice" role="status">Saved.</p>{/if}
@@ -76,6 +76,24 @@
 					<legend class="small">Formats you collect</legend>
 					<label class="pill radio"><input type="checkbox" name="formats" value="single" checked={settings.formats?.includes('single')} /> Single issues</label>
 					<label class="pill radio"><input type="checkbox" name="formats" value="trade" checked={settings.formats?.includes('trade')} /> Trades and collected editions</label>
+				</fieldset>
+				<fieldset class="stack limits">
+					<legend class="small">Only these series (applies to lookups, Add a series and new releases; leave blank for any)</legend>
+					<div class="row wrap">
+						<div class="field">
+							<label for="seriesContains">Series name contains</label>
+							<input class="input" id="seriesContains" name="seriesContains" value={settings.seriesContains ?? ''} placeholder="e.g. Star Wars" />
+						</div>
+						<div class="field">
+							<label for="sinceYear">Series started in or after</label>
+							<input class="input" id="sinceYear" name="sinceYear" type="number" min="1900" max="2100" value={settings.sinceYear || ''} placeholder="e.g. 2015" style="max-width: 140px" />
+						</div>
+					</div>
+					<div class="field">
+						<label for="publishers">Publishers (one per line, up to 6)</label>
+						<textarea class="input" id="publishers" name="publishers" rows="2" placeholder={'Marvel\nDark Horse Comics'}>{(settings.publishers ?? []).join('\n')}</textarea>
+						<span class="small muted">“Marvel” also matches “Marvel Comics”. The start year skips older runs, e.g. 2015 keeps Marvel’s modern Star Wars but drops the 1977 series.</span>
+					</div>
 				</fieldset>
 			{/if}
 			{#if source === 'metron' || source === 'hardcover'}

@@ -63,7 +63,15 @@ export const actions: Actions = {
 			.map((x) => x.trim().slice(0, 120))
 			.filter(Boolean)
 			.slice(0, 20);
-		const settings: Record<string, unknown> = { ...c.settings, source, formats, follow };
+		const seriesContains = String(f.get('seriesContains') ?? '').trim().slice(0, 80);
+		const publishers = String(f.get('publishers') ?? '')
+			.split(/[\n,]/)
+			.map((x) => x.trim().slice(0, 80))
+			.filter(Boolean)
+			.slice(0, 6);
+		const year = Number(f.get('sinceYear'));
+		const sinceYear = Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : 0;
+		const settings: Record<string, unknown> = { ...c.settings, source, formats, follow, seriesContains, publishers, sinceYear };
 		if (!source) delete settings.source;
 		getDb().prepare('UPDATE collections SET settings = ? WHERE id = ?').run(JSON.stringify(settings), c.id);
 		return { lookupsSaved: true };
