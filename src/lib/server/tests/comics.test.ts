@@ -184,3 +184,20 @@ describe('lookup paging', () => {
 		expect(calls[0]).toContain('cover_date_range_after=2015-01-01');
 	});
 });
+
+describe('series search names', () => {
+	it('sends a year in brackets as its own filter', async () => {
+		const calls: string[] = [];
+		const f = (async (input: string | URL | Request) => {
+			calls.push(String(input));
+			return Response.json({ results: [{ id: 2, series: 'Star Wars (2015)', year_began: 2015 }], next: null });
+		}) as typeof fetch;
+		const hits = await metron.searchSeries('star wars (2015)', 'Marvel', 'k', f);
+		expect(hits.map((h) => h.id)).toEqual([2]);
+		const u = new URL(calls[0]);
+		expect(u.searchParams.get('name')).toBe('star wars');
+		expect(u.searchParams.get('year_began')).toBe('2015');
+		await metron.searchSeries('Star Wars: Darth Vader', '', 'k', f);
+		expect(new URL(calls[1]).searchParams.get('name')).toBe('Star Wars Darth Vader');
+	});
+});

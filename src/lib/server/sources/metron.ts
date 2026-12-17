@@ -187,8 +187,13 @@ export async function searchSeries(q: string, publisher: string, token: string, 
 	const pubs = publisher.trim() ? [publisher.trim()] : limit.publishers.length ? limit.publishers : [''];
 	type Row = { id: number; series?: string; display_name?: string; name?: string; year_began?: number; issue_count?: number };
 	const rows = new Map<number, Row>();
+	// Metron needs every word in the name, so "Star Wars (2015)" finds nothing; send the year as its own filter.
+	const ym = q.trim().match(/^(.*?)[\s,]*\(?((?:19|20)\d\d)\)?$/);
+	const name = (ym && ym[1].trim() ? ym[1] : q).replace(/[()#:,]/g, ' ').replace(/\s+/g, ' ').trim();
+	const year = ym && ym[1].trim() ? ym[2] : '';
 	for (const p of pubs.slice(0, 6)) {
-		const params: Record<string, string> = { name: q.trim() };
+		const params: Record<string, string> = { name };
+		if (year) params.year_began = year;
 		if (p) params.publisher_name = p;
 		for (let page = 1; page <= 3; page++) {
 			const data = await get<{ results: Row[]; next?: string | null }>('series', { ...params, page: String(page) }, token, f);
@@ -197,7 +202,7 @@ export async function searchSeries(q: string, publisher: string, token: string, 
 		}
 	}
 	return [...rows.values()]
-		.filter((r) => nameAllowed(r.series ?? r.display_name ?? r.name ?? '', limit) && yearAllowed(r.year_began, limit))
+		.filter((r) => nameAllowed(r.series ?? r.display_name ?? r.name ?? '', limit) && yearAllowed(r.year_began, limit) && (!year || !r.year_began || r.year_began === Number(year)))
 		.slice(0, 50)
 		.map((r) => ({
 		id: r.id,
