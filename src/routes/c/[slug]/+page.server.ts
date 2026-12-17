@@ -7,6 +7,9 @@ import { enrichStatus, startEnrich } from '$lib/server/enrich';
 import { compareGroups, groupKeys, groupSpec } from '$lib/grouping';
 import { STATUSES, formatValue, itemTitle, type Status } from '$lib/types';
 
+// Relative column widths, so every group's table lines up with the others.
+const COLUMN_WEIGHT: Record<string, number> = { text: 2, longtext: 3, number: 1, money: 1.2, date: 1.3, time: 0.8, rating: 0.8, boolean: 0.8, select: 1.2, tags: 2, url: 2 };
+
 export const load: PageServerLoad = async ({ parent, url }) => {
 	const { collection, fields } = await parent();
 	const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
@@ -35,6 +38,9 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		const c = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), undefined, { numeric: true });
 		return desc ? -c : c;
 	});
+
+	// Columns for the table and grid; hidden fields still show on the item's own page.
+	const listed = fields.filter((f, n) => n === 0 || f.inList);
 
 	// Collapsible groups, as set in the collection's settings. The sort above applies inside each group.
 	const spec = groupSpec(collection, fields);
@@ -79,10 +85,11 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 			quantity: i.quantity,
 			photo: photos.get(i.id) ?? null,
 			groups: keysOf.get(i.id) ?? [],
-			cells: fields.map((f) => formatValue(f.type, i.data[f.key]))
+			cells: listed.map((f) => formatValue(f.type, i.data[f.key]))
 		})),
 		truncated: items.length > 2000,
 		// Logs sorted by date are shown in collapsible year and month groups.
+		columns: listed.map((f, n) => ({ label: f.label, weight: n === 0 ? 3 : COLUMN_WEIGHT[f.type] })),
 		grouped: !!spec,
 		canEnrich: collection.settings.source === 'tmdb',
 		enrich: enrichStatus(collection.id),

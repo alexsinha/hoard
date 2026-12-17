@@ -61,6 +61,8 @@ export interface Field {
 	type: FieldType;
 	options: string[];
 	position: number;
+	/** Shown as a column in the table and on grid cards. Every field shows on the item's own page. */
+	inList: boolean;
 }
 
 export interface Item {

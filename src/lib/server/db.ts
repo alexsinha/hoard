@@ -120,6 +120,12 @@ const MIGRATIONS: string[] = [
 		last_used INTEGER NOT NULL,
 		expires_at INTEGER NOT NULL
 	);
+	`,
+	// 5: fields can be left out of the table and grid and still show on the item's own page.
+	`
+	ALTER TABLE fields ADD COLUMN in_list INTEGER NOT NULL DEFAULT 1;
+	UPDATE fields SET in_list = 0 WHERE key IN ('genre', 'director', 'studio', 'budget', 'revenue')
+		AND collection_id IN (SELECT id FROM collections WHERE json_extract(settings, '$.source') = 'tmdb');
 	`
 ];
 

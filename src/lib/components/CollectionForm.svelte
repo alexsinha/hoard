@@ -5,6 +5,7 @@
 		label: string;
 		type: FieldType;
 		options: string;
+		inList: boolean;
 		key?: string;
 	}
 	let {
@@ -13,7 +14,7 @@
 		error,
 		action = '?/save'
 	}: {
-		initial: { name: string; style: Style; color: string; fields: { label: string; type: FieldType; options?: string[]; key?: string }[] };
+		initial: { name: string; style: Style; color: string; fields: { label: string; type: FieldType; options?: string[]; key?: string; inList?: boolean }[] };
 		submitLabel: string;
 		error?: string;
 		action?: string;
@@ -27,7 +28,7 @@
 	// svelte-ignore state_referenced_locally
 	let color = $state(initial.color);
 	// svelte-ignore state_referenced_locally
-	let fields = $state<FieldDraft[]>(initial.fields.map((f) => ({ label: f.label, type: f.type, options: (f.options ?? []).join(', '), key: f.key })));
+	let fields = $state<FieldDraft[]>(initial.fields.map((f) => ({ label: f.label, type: f.type, options: (f.options ?? []).join(', '), key: f.key, inList: f.inList !== false })));
 
 	const payload = $derived(
 		JSON.stringify({
@@ -38,12 +39,13 @@
 				label: f.label,
 				type: f.type,
 				key: f.key,
+				inList: f.inList,
 				options: f.type === 'select' ? f.options.split(',').map((o) => o.trim()).filter(Boolean) : []
 			}))
 		})
 	);
 
-	const add = () => fields.push({ label: '', type: 'text', options: '' });
+	const add = () => fields.push({ label: '', type: 'text', options: '', inList: true });
 	const remove = (i: number) => fields.splice(i, 1);
 	const move = (i: number, d: number) => {
 		const j = i + d;
@@ -109,6 +111,9 @@
 						<input class="input" id={`f-opt-${i}`} bind:value={f.options} />
 					</div>
 				{/if}
+				<label class="check small inlist" title="Every field always shows when you open an item">
+					<input type="checkbox" bind:checked={f.inList} disabled={i === 0} /> Show in table
+				</label>
 				<div class="row tools">
 					<button type="button" class="btn small" onclick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${f.label || 'field'} up`}>↑</button>
 					<button type="button" class="btn small" onclick={() => move(i, 1)} disabled={i === fields.length - 1} aria-label={`Move ${f.label || 'field'} down`}>↓</button>

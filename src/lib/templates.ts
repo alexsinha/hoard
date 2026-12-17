@@ -6,16 +6,16 @@ export interface Template {
 	style: Style;
 	color: string;
 	settings?: Record<string, unknown>;
-	fields: { label: string; type: FieldType; options?: string[] }[];
+	fields: { label: string; type: FieldType; options?: string[]; inList?: boolean }[];
 }
 
 /** Filled in from TMDB by "Fetch posters and details". */
 const MOVIE_DETAILS: Template['fields'] = [
-	{ label: 'Genre', type: 'tags' },
-	{ label: 'Director', type: 'text' },
-	{ label: 'Studio', type: 'text' },
-	{ label: 'Budget', type: 'money' },
-	{ label: 'Revenue', type: 'money' }
+	{ label: 'Genre', type: 'tags', inList: false },
+	{ label: 'Director', type: 'text', inList: false },
+	{ label: 'Studio', type: 'text', inList: false },
+	{ label: 'Budget', type: 'money', inList: false },
+	{ label: 'Revenue', type: 'money', inList: false }
 ];
 
 /** Starting points for the collections in the spec. Everything can be changed after creating. */

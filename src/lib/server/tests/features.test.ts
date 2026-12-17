@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { openDb, setDb, type DB } from '../db';
-import { createCollection, createItem, getItem, listFields } from '../collections';
+import { createCollection, createItem, getItem, listFields, updateCollection } from '../collections';
 import { setSetting } from '../settings';
 import { runEnrich, type EnrichStatus } from '../enrich';
 import { listPhotos } from '../photos';
@@ -104,5 +104,16 @@ describe('trusted devices', () => {
 		expect(listTrustedDevices(u.id, db).length).toBe(1);
 		forgetAllDevices(u.id, db);
 		expect(isTrustedDevice(u.id, t2, db)).toBe(false);
+	});
+});
+
+describe('show in table', () => {
+	it('keeps movie details off the table but on the item, and remembers changes', () => {
+		const c = make('Theater visits');
+		const fields = listFields(c.id, db);
+		expect(fields.filter((f) => !f.inList).map((f) => f.key)).toEqual(['genre', 'director', 'studio', 'budget', 'revenue']);
+		updateCollection(c.id, { name: c.name, style: c.style, color: c.color, settings: c.settings, fields: fields.map((f) => ({ ...f, inList: f.key === 'theater' ? false : f.inList })) }, db);
+		expect(listFields(c.id, db).find((f) => f.key === 'theater')!.inList).toBe(false);
+		expect(listFields(c.id, db).find((f) => f.key === 'movie')!.inList).toBe(true);
 	});
 });

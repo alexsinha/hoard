@@ -11,11 +11,12 @@ export function readCollectionPayload(f: FormData): CollectionInput {
 			style: p.style,
 			color: p.color,
 			fields: Array.isArray(p.fields)
-				? p.fields.map((x: { label?: unknown; type?: unknown; options?: unknown; key?: unknown }) => ({
+				? p.fields.map((x: { label?: unknown; type?: unknown; options?: unknown; key?: unknown; inList?: unknown }) => ({
 						label: String(x.label ?? ''),
 						type: x.type,
 						options: Array.isArray(x.options) ? x.options.map(String) : [],
-						key: typeof x.key === 'string' && x.key ? x.key : undefined
+						key: typeof x.key === 'string' && x.key ? x.key : undefined,
+						inList: x.inList !== false
 					}))
 				: []
 		};

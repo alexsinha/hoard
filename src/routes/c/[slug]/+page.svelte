@@ -15,6 +15,7 @@
 	const maxYear = $derived(Math.max(1, ...data.years.map((y) => y.n)));
 
 	type Row = (typeof data.rows)[number];
+	const totalWeight = $derived(data.columns.reduce((t, col) => t + col.weight, 0) + (c.style !== 'log' ? 1.8 : 0));
 	type Group = { key: string; label: string; n: number; rows: Row[]; children: Group[] };
 	// Rows arrive sorted by group, so consecutive rows with the same keys belong together.
 	const groups = $derived.by(() => {
@@ -104,10 +105,14 @@
 
 {#snippet tableRows(rows: Row[])}
 		<div class="card scroll-x" style="padding: 0">
-			<table class="data">
+			<table class="data fixed" style:min-width={`${Math.max(640, totalWeight * 70)}px`}>
+				<colgroup>
+					{#each data.columns as col (col.label)}<col style:width={`${(col.weight / totalWeight) * 100}%`} />{/each}
+					{#if c.style !== 'log'}<col style:width={`${(1.2 / totalWeight) * 100}%`} /><col style:width={`${(0.6 / totalWeight) * 100}%`} />{/if}
+				</colgroup>
 				<thead>
 					<tr>
-						{#each data.fields as f (f.key)}<th>{f.label}</th>{/each}
+						{#each data.columns as col (col.label)}<th>{col.label}</th>{/each}
 						{#if c.style !== 'log'}<th>Status</th><th>Qty</th>{/if}
 					</tr>
 				</thead>
@@ -238,6 +243,8 @@
 </div>
 
 <style>
+	.fixed { table-layout: fixed; width: 100%; }
+	.fixed td, .fixed th { overflow: hidden; text-overflow: ellipsis; }
 	.grp > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 10px 14px; border-radius: 10px; user-select: none; }
 	.grp > summary::-webkit-details-marker { display: none; }
 	.grp > summary:hover { background: var(--surface-2); }

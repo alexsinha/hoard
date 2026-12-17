@@ -18,11 +18,11 @@ export function slugify(s: string): string {
 export const fieldKey = (label: string) => slugify(label).replace(/-/g, '_') || 'field';
 
 type CollectionRow = Omit<Collection, 'settings'> & { settings: string };
-type FieldRow = Omit<Field, 'options'> & { options: string };
+type FieldRow = Omit<Field, 'options' | 'inList'> & { options: string; in_list: number };
 type ItemRow = Omit<Item, 'data'> & { data: string };
 
 const toCollection = (r: CollectionRow): Collection => ({ ...r, settings: JSON.parse(r.settings) });
-const toField = (r: FieldRow): Field => ({ ...r, options: JSON.parse(r.options) });
+const toField = ({ in_list, ...r }: FieldRow): Field => ({ ...r, options: JSON.parse(r.options), inList: in_list !== 0 });
 const toItem = (r: ItemRow): Item => ({ ...r, data: JSON.parse(r.data) });
 
 /* ---------- collections ---------- */
@@ -66,6 +66,7 @@ export interface FieldInput {
 	type: FieldType;
 	options?: string[];
 	key?: string;
+	inList?: boolean;
 }
 
 export interface CollectionInput {
@@ -147,9 +148,9 @@ export function deleteCollection(id: number, db: DB = getDb()) {
  */
 function setFields(collectionId: number, fields: FieldInput[], db: DB) {
 	db.prepare('DELETE FROM fields WHERE collection_id = ?').run(collectionId);
-	const ins = db.prepare('INSERT INTO fields (collection_id, key, label, type, options, position) VALUES (?,?,?,?,?,?)');
+	const ins = db.prepare('INSERT INTO fields (collection_id, key, label, type, options, position, in_list) VALUES (?,?,?,?,?,?,?)');
 	fields.forEach((f, i) =>
-		ins.run(collectionId, f.key ?? fieldKey(f.label), f.label.trim(), f.type, JSON.stringify(f.options ?? []), i)
+		ins.run(collectionId, f.key ?? fieldKey(f.label), f.label.trim(), f.type, JSON.stringify(f.options ?? []), i, i === 0 || f.inList !== false ? 1 : 0)
 	);
 }
 

@@ -32,7 +32,7 @@ export const enrichStatus = (collectionId: number): EnrichStatus | null => jobs.
 export function ensureDetailFields(collectionId: number, db: DB = getDb()): Field[] {
 	const fields = listFields(collectionId, db);
 	let pos = Math.max(-1, ...fields.map((f) => f.position)) + 1;
-	const ins = db.prepare('INSERT OR IGNORE INTO fields (collection_id, key, label, type, options, position) VALUES (?,?,?,?,?,?)');
+	const ins = db.prepare('INSERT OR IGNORE INTO fields (collection_id, key, label, type, options, position, in_list) VALUES (?,?,?,?,?,?,0)');
 	for (const f of MOVIE_DETAIL_FIELDS) {
 		if (fields.some((x) => x.key === fieldKey(f.label))) continue;
 		ins.run(collectionId, fieldKey(f.label), f.label, f.type, '[]', pos++);
