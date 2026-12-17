@@ -1,0 +1,87 @@
+import { fail } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+import { getCollectionBySlug, getItem, listFields, listItems, setItemStatus } from '$lib/server/collections';
+import { firstPhotos } from '$lib/server/photos';
+import { STATUSES, formatValue, itemTitle, type Status } from '$lib/types';
+
+export const load: PageServerLoad = async ({ parent, url }) => {
+	const { collection, fields } = await parent();
+	const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+	const status = url.searchParams.get('status') ?? 'all';
+	const dateField = fields.find((f) => f.type === 'date');
+	const defaultSort = collection.style === 'log' && dateField ? `-${dateField.key}` : fields[0] ? fields[0].key : 'id';
+	const sort = url.searchParams.get('sort') ?? defaultSort;
+	const view = url.searchParams.get('view') ?? (collection.style === 'log' ? 'table' : 'grid');
+
+	const all = listItems(collection.id);
+	const photos = firstPhotos(collection.id);
+	const counts = { all: all.length, have: 0, want: 0, missing: 0 } as Record<string, number>;
+	for (const i of all) if (i.status) counts[i.status]++;
+
+	let items = all.filter((i) => status === 'all' || i.status === status);
+	if (q) items = items.filter((i) => (JSON.stringify(i.data) + ' ' + i.notes).toLowerCase().includes(q));
+
+	const desc = sort.startsWith('-');
+	const key = sort.replace(/^-/, '');
+	const sortField = fields.find((f) => f.key === key);
+	items.sort((a, b) => {
+		const av = sortField ? a.data[key] : key === 'quantity' ? a.quantity : a.id;
+		const bv = sortField ? b.data[key] : key === 'quantity' ? b.quantity : b.id;
+		if (av === undefined || av === null || av === '') return 1;
+		if (bv === undefined || bv === null || bv === '') return -1;
+		const c = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), undefined, { numeric: true });
+		return desc ? -c : c;
+	});
+
+	// Per-year counts for logs with a date field.
+	let years: { year: string; n: number; avg: number | null }[] = [];
+	if (collection.style === 'log' && dateField) {
+		const ratingField = fields.find((f) => f.type === 'rating');
+		const m = new Map<string, { n: number; sum: number; rated: number }>();
+		for (const i of all) {
+			const d = i.data[dateField.key];
+			if (typeof d !== 'string') continue;
+			const y = d.slice(0, 4);
+			const e = m.get(y) ?? { n: 0, sum: 0, rated: 0 };
+			e.n++;
+			const r = ratingField ? i.data[ratingField.key] : undefined;
+			if (typeof r === 'number') (e.sum += r), e.rated++;
+			m.set(y, e);
+		}
+		years = [...m.entries()].sort().map(([year, e]) => ({ year, n: e.n, avg: e.rated ? Math.round((e.sum / e.rated) * 10) / 10 : null }));
+	}
+
+	return {
+		view,
+		sort,
+		q,
+		status,
+		counts,
+		years,
+		total: all.length,
+		hasPhotos: photos.size > 0,
+		rows: items.slice(0, 2000).map((i) => ({
+			id: i.id,
+			title: itemTitle(fields, i),
+			status: i.status,
+			quantity: i.quantity,
+			photo: photos.get(i.id) ?? null,
+			cells: fields.map((f) => formatValue(f.type, i.data[f.key]))
+		})),
+		truncated: items.length > 2000
+	};
+};
+
+export const actions: Actions = {
+	status: async ({ request, params }) => {
+		const f = await request.formData();
+		const id = Number(f.get('id'));
+		const s = String(f.get('status'));
+		const collection = getCollectionBySlug(params.slug);
+		const item = getItem(id);
+		if (!collection || !item || item.collection_id !== collection.id) return fail(404);
+		if (!STATUSES.includes(s as Status)) return fail(400);
+		setItemStatus(id, s as Status);
+	}
+};
+

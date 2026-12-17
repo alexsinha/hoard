@@ -1,0 +1,107 @@
+import type { FieldType, Style } from './types';
+
+export interface Template {
+	id: string;
+	name: string;
+	style: Style;
+	color: string;
+	settings?: Record<string, unknown>;
+	fields: { label: string; type: FieldType; options?: string[] }[];
+}
+
+/** Starting points for the collections in the spec. Everything can be changed after creating. */
+export const TEMPLATES: Template[] = [
+	{
+		id: 'theater',
+		name: 'Theater visits',
+		style: 'log',
+		color: '#8B7BFF',
+		settings: { source: 'tmdb', regal: { prices: [{ from: '2020-01-01', monthlyFee: 25, ticketPrice: 17 }] } },
+		fields: [
+			{ label: 'Movie', type: 'text' },
+			{ label: 'Date', type: 'date' },
+			{ label: 'Time', type: 'time' },
+			{ label: 'Rating', type: 'rating' },
+			{ label: 'Comments', type: 'longtext' },
+			{ label: 'Theater', type: 'text' }
+		]
+	},
+	{
+		id: 'movies',
+		name: 'Movie collection',
+		style: 'owned',
+		color: '#5E8BFF',
+		settings: { source: 'tmdb' },
+		fields: [
+			{ label: 'Title', type: 'text' },
+			{ label: 'Format', type: 'select', options: ['4K', 'Blu-ray', 'DVD', 'Digital'] },
+			{ label: 'Edition', type: 'text' },
+			{ label: 'Year', type: 'number' }
+		]
+	},
+	{
+		id: 'starwars-comics',
+		name: 'Star Wars comics',
+		style: 'checklist',
+		color: '#7FB2FF',
+		settings: { source: 'metron', formats: ['single'] },
+		fields: [
+			{ label: 'Series', type: 'text' },
+			{ label: 'Issue', type: 'number' },
+			{ label: 'Variant', type: 'boolean' },
+			{ label: 'Cover date', type: 'date' },
+			{ label: 'Condition', type: 'select', options: ['Mint', 'Near mint', 'Very fine', 'Fine', 'Good'] },
+			{ label: 'Estimated value', type: 'money' }
+		]
+	},
+	{
+		id: 'hellboy',
+		name: 'Hellboy',
+		style: 'checklist',
+		color: '#C7A6FF',
+		settings: { source: 'metron', formats: ['trade'] },
+		fields: [
+			{ label: 'Title', type: 'text' },
+			{ label: 'Volume', type: 'number' },
+			{ label: 'ISBN', type: 'text' },
+			{ label: 'Estimated value', type: 'money' }
+		]
+	},
+	{
+		id: 'starwars-novels',
+		name: 'Star Wars novels',
+		style: 'checklist',
+		color: '#A5B4FC',
+		settings: { source: 'hardcover' },
+		fields: [
+			{ label: 'Title', type: 'text' },
+			{ label: 'Author', type: 'text' },
+			{ label: 'Era', type: 'text' },
+			{ label: 'Read', type: 'boolean' }
+		]
+	},
+	{
+		id: 'hardrock',
+		name: 'Hard Rock pins',
+		style: 'checklist',
+		color: '#E08AE8',
+		fields: [
+			{ label: 'City', type: 'text' },
+			{ label: 'Country', type: 'text' },
+			{ label: 'State or province', type: 'text' },
+			{ label: 'Cafe status', type: 'select', options: ['OPEN', 'CLOSED'] },
+			{ label: 'Opened', type: 'date' },
+			{ label: 'Closed', type: 'date' }
+		]
+	},
+	{
+		id: 'snowflakes',
+		name: 'Swarovski snowflakes',
+		style: 'checklist',
+		color: '#6FD3F0',
+		fields: [
+			{ label: 'Year', type: 'number' },
+			{ label: 'Name', type: 'text' }
+		]
+	}
+];

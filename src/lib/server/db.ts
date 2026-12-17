@@ -1,0 +1,116 @@
+import Database from 'better-sqlite3';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export type DB = Database.Database;
+
+/** Folder that holds the database, uploads and backups. Mounted as /data in Docker. */
+export const DATA_DIR = path.resolve(process.env.DATA_DIR ?? './data');
+
+const MIGRATIONS: string[] = [
+	// 1: users, sessions, login attempts
+	`
+	CREATE TABLE users (
+		id INTEGER PRIMARY KEY,
+		username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		password_hash TEXT NOT NULL,
+		totp_secret TEXT,
+		totp_enabled INTEGER NOT NULL DEFAULT 0,
+		recovery_codes TEXT NOT NULL DEFAULT '[]',
+		created_at INTEGER NOT NULL
+	);
+	CREATE TABLE sessions (
+		id_hash TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		mfa_pending INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL,
+		last_seen INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL,
+		user_agent TEXT,
+		ip TEXT
+	);
+	CREATE INDEX sessions_user ON sessions(user_id);
+	CREATE TABLE login_attempts (
+		id INTEGER PRIMARY KEY,
+		scope TEXT NOT NULL,
+		at INTEGER NOT NULL
+	);
+	CREATE INDEX login_attempts_scope ON login_attempts(scope, at);
+	`,
+	// 2: collections, fields, items, photos
+	`
+	CREATE TABLE collections (
+		id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL,
+		slug TEXT NOT NULL UNIQUE,
+		style TEXT NOT NULL CHECK (style IN ('owned','checklist','log')),
+		color TEXT NOT NULL DEFAULT '#8B7BFF',
+		icon TEXT NOT NULL DEFAULT 'box',
+		settings TEXT NOT NULL DEFAULT '{}',
+		position INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL
+	);
+	CREATE TABLE fields (
+		id INTEGER PRIMARY KEY,
+		collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+		key TEXT NOT NULL,
+		label TEXT NOT NULL,
+		type TEXT NOT NULL,
+		options TEXT NOT NULL DEFAULT '[]',
+		position INTEGER NOT NULL DEFAULT 0,
+		UNIQUE (collection_id, key)
+	);
+	CREATE TABLE items (
+		id INTEGER PRIMARY KEY,
+		collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+		status TEXT CHECK (status IN ('have','want','missing')),
+		quantity INTEGER NOT NULL DEFAULT 1,
+		data TEXT NOT NULL DEFAULT '{}',
+		notes TEXT NOT NULL DEFAULT '',
+		import_batch TEXT,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	);
+	CREATE INDEX items_collection ON items(collection_id);
+	CREATE INDEX items_batch ON items(import_batch);
+	CREATE TABLE photos (
+		id INTEGER PRIMARY KEY,
+		item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+		file TEXT NOT NULL,
+		mime TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	`
+];
+
+export function migrate(db: DB) {
+	db.pragma('foreign_keys = ON');
+	const current = db.pragma('user_version', { simple: true }) as number;
+	for (let v = current; v < MIGRATIONS.length; v++) {
+		db.transaction(() => {
+			db.exec(MIGRATIONS[v]);
+			db.pragma(`user_version = ${v + 1}`);
+		})();
+	}
+}
+
+export function openDb(file: string): DB {
+	if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+	const db = new Database(file);
+	if (file !== ':memory:') db.pragma('journal_mode = WAL');
+	migrate(db);
+	return db;
+}
+
+let _db: DB | null = null;
+
+/** The app's shared connection, opened on first use. */
+export function getDb(): DB {
+	if (!_db) _db = openDb(path.join(DATA_DIR, 'hoard.db'));
+	return _db;
+}
+
+/** Tests swap in an in-memory database. */
+export function setDb(db: DB) {
+	_db = db;
+}
