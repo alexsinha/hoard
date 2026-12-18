@@ -269,3 +269,32 @@ describe('adding several series', () => {
 		expect(facetValues(undefined)).toEqual([]);
 	});
 });
+
+describe('search by writer', () => {
+	const fake = (calls: string[]) =>
+		(async (input: string | URL | Request) => {
+			const u = new URL(String(input));
+			calls.push(u.pathname + u.search);
+			if (u.pathname === '/api/creator/') return Response.json({ results: [{ id: 11, name: 'Charles Soule' }, { id: 12, name: 'Charles Soule Jr.' }] });
+			if (u.pathname === '/api/series/') return Response.json({ results: [{ id: 2, series: 'Star Wars (2020)', year_began: 2020 }], next: null });
+			if (u.pathname === '/api/issue/') return Response.json({ results: [{ id: 101, number: '1', cover_date: '2020-03-01', series: { id: 7, name: 'Star Wars', volume: 3, year_began: 2020 } }], next: null });
+			return Response.json({ id: 7, name: 'Star Wars', publisher: { name: 'Marvel' }, series_type: { name: 'Ongoing Series' }, year_began: 2020 });
+		}) as typeof fetch;
+
+	it('finds series a writer worked on, with or without a name', async () => {
+		const calls: string[] = [];
+		expect((await metron.searchSeries('', '', 'k', fake(calls), metron.NO_LIMIT, 'charles soule')).map((s) => s.id)).toEqual([2]);
+		expect(calls).toContain('/api/series/?creator_id=11&page=1');
+		await metron.searchSeries('Star Wars', '', 'k', fake(calls), metron.NO_LIMIT, 'Charles Soule');
+		expect(calls.at(-1)).toBe('/api/series/?name=Star+Wars&creator_id=11&page=1');
+	});
+
+	it('reads "by" in an issue lookup', async () => {
+		expect(metron.splitWriter('Star Wars 3 by Charles Soule')).toEqual({ title: 'Star Wars 3', writer: 'Charles Soule' });
+		expect(metron.splitWriter('Hellboy 3')).toEqual({ title: 'Hellboy 3', writer: '' });
+		const calls: string[] = [];
+		const found = await metron.search('Star Wars 1 by Charles Soule', 'k', 'any', fake(calls));
+		expect(found.map((r) => r.sourceId)).toEqual(['101']);
+		expect(calls).toContain('/api/issue/?creator_id=11&series_name=Star+Wars&number=1&page=1');
+	});
+});

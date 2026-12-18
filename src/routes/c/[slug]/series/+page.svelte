@@ -33,7 +33,11 @@
 	<form method="GET" class="card search">
 		<div class="field grow">
 			<label for="q">Series name or ID</label>
-			<input class="input" id="q" name="q" value={data.q} placeholder="e.g. Star Wars, Hellboy, or an ID: metron 1234, cv 5678" required disabled={!data.hasKey} />
+			<input class="input" id="q" name="q" value={data.q} placeholder="e.g. Star Wars, Hellboy, or an ID: metron 1234, cv 5678" disabled={!data.hasKey} />
+		</div>
+		<div class="field">
+			<label for="writer">Writer</label>
+			<input class="input" id="writer" name="writer" value={data.writer} placeholder="e.g. Charles Soule" disabled={!data.hasKey} />
 		</div>
 		<div class="field">
 			<label for="publisher">Publisher</label>
@@ -44,7 +48,7 @@
 	</form>
 
 	{#if data.error}<p class="error" role="alert">{data.error}</p>{/if}
-	{#if data.q && data.hasKey && !data.error}
+	{#if (data.q || data.writer) && data.hasKey && !data.error}
 		{#if data.results.length}
 			<form method="POST" action="?/addMany" class="stack">
 				<p class="small muted">Open a series to tick the issues you have, or tick several series here to add them all at once.</p>
@@ -72,7 +76,7 @@
 			</form>
 			{#if data.results.length >= 50}<p class="small muted">Showing the first 50. Add a publisher or more of the name to narrow it down.</p>{/if}
 		{:else}
-			<p class="muted">No series found for “{data.q}”{data.publisher ? ` from ${data.publisher}` : ''}.</p>
+			<p class="muted">No series found{data.q ? ` for “${data.q}”` : ''}{data.writer ? ` with ${data.writer}` : ''}{data.publisher ? ` from ${data.publisher}` : ''}.</p>
 		{/if}
 	{/if}
 </div>

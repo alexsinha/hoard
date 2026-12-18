@@ -153,13 +153,36 @@ async function byId(ref: { kind: 'metron' | 'cv'; id: number }, token: string, f
 	return out;
 }
 
-/** "Hellboy 3" looks for issue 3 of series named like Hellboy. */
+/** Metron creators whose names match; exact matches first, so "Charles Soule" doesn't also pull in other Charleses. */
+export async function findCreators(name: string, token: string, f: Fetch = fetch): Promise<{ id: number; name: string }[]> {
+	const n = name.trim();
+	if (!n) return [];
+	const data = await get<{ results: { id: number; name: string }[] }>('creator', { name: n }, token, f);
+	const exact = data.results.filter((c) => c.name.trim().toLowerCase() === n.toLowerCase());
+	return (exact.length ? exact : data.results).slice(0, 3);
+}
+
+/** Splits "Star Wars 3 by Charles Soule" into the title part and the writer. */
+export function splitWriter(q: string): { title: string; writer: string } {
+	const m = q.trim().match(/^(.*?)\s*\bby\s+(.+)$/i);
+	return m ? { title: m[1].trim(), writer: m[2].trim() } : { title: q.trim(), writer: '' };
+}
+
+/** "Hellboy 3" looks for issue 3 of series named like Hellboy; "by Mike Mignola" limits it to one creator's work. */
 export async function search(q: string, token: string, want: FormatFilter, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT): Promise<SourceResult[]> {
 	const ref = parseId(q);
 	if (ref) return byId(ref, token, f);
-	const m = q.trim().match(/^(.*?)\s*#?(\d+[A-Za-z]?)?$/);
-	const params: Record<string, string> = { series_name: (m?.[1] || q).trim() };
+	const { title, writer } = splitWriter(q);
+	const params: Record<string, string> = {};
+	if (writer) {
+		const creators = await findCreators(writer, token, f);
+		if (!creators.length) return [];
+		params.creator_id = String(creators[0].id);
+	}
+	const m = title.match(/^(.*?)\s*#?(\d+[A-Za-z]?)?$/);
+	if ((m?.[1] || title).trim()) params.series_name = (m?.[1] || title).trim();
 	if (m?.[2]) params.number = m[2];
+	if (!params.series_name && !params.creator_id) return [];
 	// Narrow on Metron's side too, so old runs don't fill the first page and leave nothing after filtering.
 	if (limit.publishers.length === 1) params.publisher_name = limit.publishers[0];
 	if (limit.sinceYear) params.cover_date_range_after = `${limit.sinceYear}-01-01`;
@@ -216,7 +239,7 @@ export interface SeriesHit {
 }
 
 /** Series whose names contain `q`, optionally only from one publisher. */
-export async function searchSeries(q: string, publisher: string, token: string, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT): Promise<SeriesHit[]> {
+export async function searchSeries(q: string, publisher: string, token: string, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT, writer = ''): Promise<SeriesHit[]> {
 	// An ID finds that one series, whatever the collection's limits say.
 	const ref = parseId(q);
 	if (ref) {
@@ -240,8 +263,18 @@ export async function searchSeries(q: string, publisher: string, token: string, 
 	const ym = q.trim().match(/^(.*?)[\s,]*\(?((?:19|20)\d\d)\)?$/);
 	const name = (ym && ym[1].trim() ? ym[1] : q).replace(/[()#:,]/g, ' ').replace(/\s+/g, ' ').trim();
 	const year = ym && ym[1].trim() ? ym[2] : '';
+	// A writer narrows it to series they worked on (Metron counts any credit, so artists too).
+	let creatorId = '';
+	if (writer.trim()) {
+		const creators = await findCreators(writer, token, f);
+		if (!creators.length) return [];
+		creatorId = String(creators[0].id);
+	}
+	if (!name && !creatorId) return [];
 	for (const p of pubs.slice(0, 6)) {
-		const params: Record<string, string> = { name };
+		const params: Record<string, string> = {};
+		if (name) params.name = name;
+		if (creatorId) params.creator_id = creatorId;
 		if (year) params.year_began = year;
 		if (p) params.publisher_name = p;
 		for (let page = 1; page <= 3; page++) {

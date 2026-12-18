@@ -15,20 +15,24 @@
 			<form method="GET" class="lookup" role="search">
 				<label class="sr-only" for="q">Look up on {data.lookup.name}</label>
 				<input class="input" id="q" name="q" value={data.q} placeholder={`Look up on ${data.lookup.name}, e.g. ${data.lookup.source === 'tmdb' ? 'Alien 1979' : data.lookup.source === 'metron' ? 'Hellboy 3, metron 8335 or cv 731978' : 'Thrawn'}`} disabled={!data.lookup.hasKey} />
+				{#if data.lookup.source === 'metron'}
+					<label class="sr-only" for="writer">Writer</label>
+					<input class="input writer" id="writer" name="writer" value={data.writer} placeholder="Writer (optional)" disabled={!data.lookup.hasKey} />
+				{/if}
 				<button class="btn primary" disabled={!data.lookup.hasKey}>Look up</button>
 			</form>
 			{#if !data.lookup.hasKey}
 				<p class="small muted">Add your {data.lookup.name} key in <a href="/settings#keys">Settings</a> to fill this form in from {data.lookup.name}.</p>
 			{/if}
 			{#if data.lookupError}<p class="error" role="alert">{data.lookupError}</p>{/if}
-			{#if data.q && !data.lookupError && !data.results.length && !data.picked}
-				<p class="small muted">Nothing found for “{data.q}”. Try fewer words, or fill the form in yourself.</p>
+			{#if (data.q || data.writer) && !data.lookupError && !data.results.length && !data.picked}
+				<p class="small muted">Nothing found for “{[data.q, data.writer && `by ${data.writer}`].filter(Boolean).join(' ')}”. Try fewer words, or fill the form in yourself.</p>
 			{/if}
 			{#if data.results.length}
 				<ul class="results">
 					{#each data.results as r (r.sourceId)}
 						<li>
-							<a href={`${base}?q=${encodeURIComponent(data.q)}&pick=${encodeURIComponent(r.sourceId)}`}>
+							<a href={`${base}?q=${encodeURIComponent(data.q)}${data.writer ? `&writer=${encodeURIComponent(data.writer)}` : ''}&pick=${encodeURIComponent(r.sourceId)}`}>
 								{#if r.coverUrl}<img src={r.coverUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<span class="nocover"></span>{/if}
 								<span><strong>{r.title}</strong><br /><span class="small muted">{r.format} · {r.subtitle}</span></span>
 							</a>
@@ -56,8 +60,9 @@
 </div>
 
 <style>
-	.lookup { display: flex; gap: 8px; }
-	.lookup .input { flex: 1; }
+	.lookup { display: flex; gap: 8px; flex-wrap: wrap; }
+	.lookup .input { flex: 2 1 220px; }
+	.lookup .writer { flex: 1 1 160px; }
 	.results { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 	.results a { display: flex; gap: 10px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; }
 	.results a:hover, .results a:focus-visible { border-color: var(--accent); background: var(--surface-2); }

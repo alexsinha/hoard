@@ -35,6 +35,9 @@ export const load: PageServerLoad = async ({ url, parent }) => {
 	const source = sourceFor(collection);
 	const lookup = source ? { source, name: SOURCE_INFO[source].name, hasKey: !!tokenFor(source) } : null;
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 200);
+	const writer = (url.searchParams.get('writer') ?? '').trim().slice(0, 80);
+	// Metron lookups can be narrowed to one writer: "Star Wars by Charles Soule".
+	const query = source === 'metron' && writer ? `${q} by ${writer}`.trim() : q;
 	const pick = url.searchParams.get('pick');
 	const fromRelease = Number(url.searchParams.get('release'));
 	let results: SourceResult[] = [];
@@ -55,9 +58,9 @@ export const load: PageServerLoad = async ({ url, parent }) => {
 				values: { title: r.title, ...safeJson(r.data) }
 			};
 		}
-	} else if (source && q && lookup?.hasKey) {
+	} else if (source && query && lookup?.hasKey) {
 		try {
-			results = await search(source, q, collection);
+			results = await search(source, query, collection);
 			if (pick !== null) picked = results.find((r) => r.sourceId === pick) ?? null;
 		} catch (e) {
 			lookupError = e instanceof SourceError ? e.message : `Couldn't reach ${SOURCE_INFO[source].name}. Try again in a bit.`;
@@ -68,6 +71,7 @@ export const load: PageServerLoad = async ({ url, parent }) => {
 	return {
 		lookup,
 		q,
+		writer,
 		results: picked ? [] : results,
 		lookupError,
 		picked: picked && {
