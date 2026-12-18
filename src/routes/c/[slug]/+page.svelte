@@ -93,6 +93,12 @@
 			{#if g.children.length}
 				<div class="kids">{#each g.children as k (k.key)}{@render group(k, depth + 1)}{/each}</div>
 			{:else}
+				{#if depth === 0 && data.groupDeletable && g.key !== '~none'}
+					<form method="POST" action="?/deleteGroup" class="gdel" use:enhance={({ cancel }) => { if (!confirm(`Delete all ${count(g.n)} in “${g.label}”? This can't be undone.`)) cancel(); }}>
+						<input type="hidden" name="group" value={g.key} />
+						<button class="btn small danger">Delete this {data.groupLabel.toLowerCase()} ({count(g.n)})</button>
+					</form>
+				{/if}
 				<div class="grows">{#if data.view === 'grid'}{@render gridRows(g.rows)}{:else}{@render tableRows(g.rows)}{/if}</div>
 			{/if}
 		{/if}
@@ -244,6 +250,13 @@
 				<input type="hidden" name="view" value={data.view} />
 				<label class="sr-only" for="cq">Search this collection</label>
 				<input class="input filter" id="cq" name="q" value={data.q} placeholder="Filter" />
+				{#each data.facets as fc (fc.key)}
+					<label class="sr-only" for={`by-${fc.key}`}>{fc.label}</label>
+					<select class="input facet" id={`by-${fc.key}`} name={`by_${fc.key}`} onchange={(e) => e.currentTarget.form?.requestSubmit()}>
+						<option value="">Any {fc.label.toLowerCase()}</option>
+						{#each fc.values as v (v.value)}<option value={v.value} selected={fc.picked.toLowerCase() === v.value.toLowerCase()}>{v.value} ({v.count})</option>{/each}
+					</select>
+				{/each}
 				<label class="sr-only" for="sort">Sort by</label>
 				<select class="input" id="sort" name="sort" style="width: auto" onchange={(e) => e.currentTarget.form?.requestSubmit()}>
 					{#each data.fields as f (f.key)}
@@ -434,4 +447,7 @@
 		table.data td.blank { display: none; }
 		table.data .clip { white-space: normal; }
 	}
+	.gdel { display: flex; justify-content: flex-end; margin: 4px 0 10px; }
+	.facet { width: auto; max-width: 220px; }
+	@media (max-width: 599px) { .facet { flex: 1 1 140px; max-width: none; } }
 </style>

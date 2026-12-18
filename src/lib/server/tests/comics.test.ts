@@ -245,3 +245,27 @@ describe('lookup by ID', () => {
 		expect((await metron.searchSeries('cv 2000', 'Marvel', 'k', f, limit)).map((s) => s.name)).toEqual(['Star Wars (1977)']);
 	});
 });
+
+describe('adding several series', () => {
+	it('adds every issue of each ticked series, then fills in details', async () => {
+		const { startAddSeries } = await import('../comics');
+		const { jobStatus } = await import('../jobs');
+		const c = make('Star Wars comics');
+		db.prepare("INSERT INTO settings (key, value) VALUES ('metron_token', 'u:p') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+		startAddSeries(c.id, [7], true, fakeMetron(), db, 0);
+		for (let n = 0; n < 50 && jobStatus(c.id)?.running; n++) await new Promise((r) => setTimeout(r, 10));
+		const items = listItems(c.id, db);
+		expect(items.length).toBe(3);
+		expect(items.every((i) => i.status === 'have')).toBe(true);
+		expect(items.find((i) => i.data.issue === 1)?.data.story_title).toBe('Story 101');
+		expect(jobStatus(c.id)?.error).toBeNull();
+	});
+
+	it('splits writers and tags into separate pick-list values', async () => {
+		const { facetValues } = await import('$lib/grouping');
+		expect(facetValues('Charles Soule, Jason Aaron')).toEqual(['Charles Soule', 'Jason Aaron']);
+		expect(facetValues('Kieron Gillen & Salvador Larroca')).toEqual(['Kieron Gillen', 'Salvador Larroca']);
+		expect(facetValues(['Action', 'Sci-Fi'])).toEqual(['Action', 'Sci-Fi']);
+		expect(facetValues(undefined)).toEqual([]);
+	});
+});

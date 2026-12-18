@@ -1,15 +1,18 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { changeQuantity, getCollectionBySlug, getItem, listItems, setItemStatus } from '$lib/server/collections';
+import { changeQuantity, deleteItem, getCollectionBySlug, getItem, listFields, listItems, setItemStatus } from '$lib/server/collections';
+import { deletePhoto, listPhotos } from '$lib/server/photos';
 import { firstPhotos } from '$lib/server/photos';
 import { getDb } from '$lib/server/db';
 import { startEnrich } from '$lib/server/enrich';
 import { startComicDetails } from '$lib/server/comics';
 import { jobStatus } from '$lib/server/jobs';
-import { compareGroups, groupKeys, groupSpec } from '$lib/grouping';
+import { compareGroups, facetValues, groupKeys, groupSpec } from '$lib/grouping';
 import { STATUSES, formatValue, itemTitle, type Status } from '$lib/types';
 
 // Relative column widths, so every group's table lines up with the others.
+// Fields you can pick a value from to narrow the list, e.g. one writer.
+const FACET_KEYS = ['writer', 'author', 'artist', 'publisher', 'director', 'studio', 'genre'];
 const COLUMN_WEIGHT: Record<string, number> = { text: 2, longtext: 3, number: 1, money: 1.2, date: 1.3, time: 0.8, rating: 0.8, boolean: 0.8, select: 1.2, tags: 2, url: 2 };
 
 export const load: PageServerLoad = async ({ parent, url }) => {
@@ -30,6 +33,19 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 
 	let items = all.filter((i) => status === 'all' || i.status === status);
 	if (q) items = items.filter((i) => (JSON.stringify(i.data) + ' ' + i.notes).toLowerCase().includes(q));
+
+	// Pick-lists for people and the like, built from what's in the collection, and any picks made.
+	const facets = fields
+		.filter((f) => FACET_KEYS.includes(f.key) && (f.type === 'text' || f.type === 'tags' || f.type === 'select'))
+		.map((f) => {
+			const n = new Map<string, number>();
+			for (const i of all) for (const v of facetValues(i.data[f.key])) n.set(v, (n.get(v) ?? 0) + 1);
+			const picked = (url.searchParams.get(`by_${f.key}`) ?? '').trim();
+			return { key: f.key, label: f.label, picked, values: [...n.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([value, count]) => ({ value, count })) };
+		})
+		.filter((f) => f.values.length);
+	for (const f of facets)
+		if (f.picked) items = items.filter((i) => facetValues(i.data[f.key]).some((v) => v.toLowerCase() === f.picked.toLowerCase()));
 
 	const desc = sort.startsWith('-');
 	const key = sort.replace(/^-/, '');
@@ -95,6 +111,10 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		// Logs sorted by date are shown in collapsible year and month groups.
 		columns: listed.map((f, n) => ({ label: f.label, weight: n === 0 ? 3 : COLUMN_WEIGHT[f.type] })),
 		grouped: !!spec,
+		facets,
+		// Groups by a plain value (like series) can be deleted as a whole.
+		groupDeletable: spec?.mode === 'value',
+		groupLabel: spec?.field.label ?? '',
 		canEnrich: collection.settings.source === 'tmdb',
 		isComics: collection.settings.source === 'metron',
 		enrich: jobStatus(collection.id),
@@ -103,6 +123,21 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 };
 
 export const actions: Actions = {
+	deleteGroup: async ({ request, params }) => {
+		const collection = getCollectionBySlug(params.slug);
+		if (!collection) return fail(404);
+		const group = String((await request.formData()).get('group') ?? '');
+		const spec = groupSpec(collection, listFields(collection.id));
+		if (!group || spec?.mode !== 'value') return fail(400);
+		let n = 0;
+		for (const i of listItems(collection.id)) {
+			if (groupKeys(spec, i.data[spec.field.key])[0]?.key !== group) continue;
+			for (const p of listPhotos(i.id)) deletePhoto(i.id, p.id);
+			deleteItem(i.id);
+			n++;
+		}
+		return { deletedGroup: n };
+	},
 	comicDetails: async ({ params }) => {
 		const collection = getCollectionBySlug(params.slug);
 		if (!collection) return fail(404);

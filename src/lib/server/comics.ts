@@ -1,7 +1,7 @@
 import { getDb, type DB } from './db';
 import { createItem, fieldKey, getCollection, getItem, listFields, listItems } from './collections';
 import { listPhotos, savePhoto } from './photos';
-import { downloadCover, tokenFor, type Fetch } from './sources';
+import { SourceError, downloadCover, tokenFor, type Fetch } from './sources';
 import * as metron from './sources/metron';
 import { failJob, startJob, type JobStatus } from './jobs';
 import type { FieldType } from '$lib/types';
@@ -143,4 +143,38 @@ export async function runComicDetails(collectionId: number, token: string, statu
 		status.updated++;
 		status.done++;
 	}
+}
+
+/**
+ * Adds several Metron series in the background, every issue marked missing (or all as have), then
+ * fills in covers and details for them as one job.
+ */
+export function startAddSeries(collectionId: number, ids: number[], haveAll: boolean, f: Fetch = fetch, db: DB = getDb(), pauseMs = 3200): JobStatus {
+	const label = `Adding ${ids.length} series from Metron`;
+	const token = tokenFor('metron');
+	if (!token) return failJob(collectionId, label, 'Add your Metron login in Settings first.');
+	return startJob(collectionId, label, async (s) => {
+		s.total = ids.length;
+		let added = 0;
+		for (const [n, id] of ids.entries()) {
+			if (n) await metron.sleep(pauseMs);
+			try {
+				const series = await metron.seriesInfo(id, token, f, true);
+				const issues = await metron.seriesIssues(id, token, f, true);
+				const have = new Set(haveAll ? issues.map((i) => String(i.id)) : []);
+				const k = addSeries(collectionId, series, issues, have, db);
+				added += k;
+				if (k) s.updated++;
+			} catch (e) {
+				if (!(e instanceof SourceError)) throw e;
+				s.notFound.push(`Series ${id}: ${e.message}`);
+			}
+			s.done++;
+		}
+		if (!added) return;
+		// Then covers and details for the new issues, shown as the same job.
+		s.label = `Added ${ids.length} series; fetching covers and details from Metron`;
+		Object.assign(s, { total: 0, done: 0, updated: 0 });
+		await runComicDetails(collectionId, token, s, f, db, pauseMs);
+	});
 }

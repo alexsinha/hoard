@@ -71,3 +71,7 @@ export function compareGroups(a: GroupKey[], b: GroupKey[], desc: boolean): numb
 	}
 	return 0;
 }
+
+/** The separate values in a field: tags as they are, people listed with commas or "and" split apart. */
+export const facetValues = (v: unknown): string[] =>
+	Array.isArray(v) ? v.map(String).filter(Boolean) : typeof v === 'string' ? v.split(/\s*[,;&]\s*|\s+and\s+/).map((x) => x.trim()).filter(Boolean) : [];

@@ -1,4 +1,6 @@
-import type { PageServerLoad } from './$types';
+import { fail, redirect } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+import { startAddSeries } from '$lib/server/comics';
 import { SourceError, limitOf, tokenFor } from '$lib/server/sources';
 import { getCollectionBySlug } from '$lib/server/collections';
 import * as metron from '$lib/server/sources/metron';
@@ -20,4 +22,16 @@ export const load: PageServerLoad = async ({ url, params }) => {
 		}
 	}
 	return { q, publisher, results, error, hasKey: !!token, limit };
+};
+
+export const actions: Actions = {
+	addMany: async ({ request, params }) => {
+		const c = getCollectionBySlug(params.slug);
+		if (!c) return fail(404);
+		const f = await request.formData();
+		const ids = [...new Set(f.getAll('series').map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 25);
+		if (!ids.length) return fail(400, { error: 'Tick at least one series first.' });
+		startAddSeries(c.id, ids, f.get('have') === 'all');
+		redirect(303, `/c/${c.slug}`);
+	}
 };
