@@ -33,7 +33,7 @@
 	<form method="GET" class="card search">
 		<div class="field grow">
 			<label for="q">Series name or ID</label>
-			<input class="input" id="q" name="q" value={data.q} placeholder="e.g. Star Wars, Hellboy, or an ID: metron 1234, cv 5678" disabled={!data.hasKey} />
+			<input class="input" id="q" name="q" value={data.q} placeholder="e.g. Star Wars, Hellboy, or an ID: 1234, cv 5678, 4050-5678" disabled={!data.hasKey} />
 		</div>
 		<div class="field">
 			<label for="writer">Writer</label>

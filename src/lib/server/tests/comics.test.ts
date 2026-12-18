@@ -311,3 +311,25 @@ describe('series ID search', () => {
 		expect(hits).toEqual([expect.objectContaining({ id: 7, name: 'Star Wars (2020)', note: 'Has the issue with Metron ID 8335 (#1)' })]);
 	});
 });
+
+describe('Comic Vine IDs', () => {
+	it('reads 4050- and 4000- style IDs', () => {
+		expect(metron.parseId('4050-91273')).toEqual({ kind: 'cv', id: 91273 });
+		expect(metron.parseId('cv 4000-731978')).toEqual({ kind: 'cv', id: 731978 });
+	});
+
+	it('tries a bare number as a Comic Vine ID when Metron has no such series or issue', async () => {
+		const calls: string[] = [];
+		const f = (async (input: string | URL | Request) => {
+			const u = new URL(String(input));
+			calls.push(u.pathname + u.search);
+			if (u.pathname === '/api/series/91273/' || u.pathname === '/api/issue/91273/') return new Response('no', { status: 404 });
+			if (u.pathname === '/api/series/') return Response.json({ results: [{ id: 2, series: 'Star Wars (2015)', year_began: 2015, issue_count: 75 }] });
+			if (u.pathname === '/api/issue/') return Response.json({ results: [] });
+			return new Response('no', { status: 404 });
+		}) as typeof fetch;
+		const hits = await metron.searchSeries('91273', '', 'k', f);
+		expect(hits.map((h) => [h.id, h.note])).toEqual([[2, 'Series with Comic Vine ID 91273']]);
+		expect(calls).toContain('/api/series/?cv_id=91273');
+	});
+});

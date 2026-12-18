@@ -129,6 +129,9 @@ export function parseId(q: string): { kind: 'metron' | 'cv'; id: number } | null
 	const t = q.trim();
 	let m = t.match(/comicvine\.gamespot\.com\/.*?\/40(?:00|50)-(\d+)/i);
 	if (m) return { kind: 'cv', id: Number(m[1]) };
+	// Comic Vine writes its IDs as 4000-123 (issues) and 4050-123 (series, which it calls volumes).
+	m = t.match(/^(?:(?:cv|comic\s*vine)\s*(?:id)?\s*[:#]?\s*)?40(?:00|50)-(\d+)$/i);
+	if (m) return { kind: 'cv', id: Number(m[1]) };
 	m = t.match(/^(?:cv|comic\s*vine)\s*(?:id)?\s*[:#]?\s*(\d+)$/i);
 	if (m) return { kind: 'cv', id: Number(m[1]) };
 	m = t.match(/^(?:metron|m)?\s*(?:id)?\s*[:#]?\s*(\d+)$/i);
@@ -171,7 +174,12 @@ export function splitWriter(q: string): { title: string; writer: string } {
 /** "Hellboy 3" looks for issue 3 of series named like Hellboy; "by Mike Mignola" limits it to one creator's work. */
 export async function search(q: string, token: string, want: FormatFilter, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT): Promise<SourceResult[]> {
 	const ref = parseId(q);
-	if (ref) return byId(ref, token, f);
+	if (ref) {
+		const found = await byId(ref, token, f);
+		// A bare number that isn't a Metron issue might be a Comic Vine one.
+		if (!found.length && ref.kind === 'metron' && /^\d+$/.test(q.trim())) return byId({ kind: 'cv', id: ref.id }, token, f);
+		return found;
+	}
 	const { title, writer } = splitWriter(q);
 	const params: Record<string, string> = {};
 	if (writer) {
@@ -254,6 +262,7 @@ export async function searchSeries(q: string, publisher: string, token: string, 
 			const si = await seriesInfo(id, token, f);
 			out.set(id, { id: si.id, name: si.displayName, yearBegan: si.yearBegan, issueCount: si.issueCount, note });
 		};
+		const bare = /^\d+$/.test(q.trim());
 		if (ref.kind === 'metron') {
 			try {
 				await addSeriesById(ref.id, `Series with Metron ID ${ref.id}`);
@@ -266,12 +275,14 @@ export async function searchSeries(q: string, publisher: string, token: string, 
 			} catch (e) {
 				if (!missing(e)) throw e;
 			}
-		} else {
+		}
+		// A bare number might be a Comic Vine ID too.
+		if (ref.kind === 'cv' || bare) {
 			type Row = { id: number; series?: string; name?: string; year_began?: number; issue_count?: number };
 			const ser = await get<{ results: Row[] }>('series', { cv_id: String(ref.id) }, token, f);
-			for (const r of ser.results) out.set(r.id, { id: r.id, name: r.series ?? r.name ?? `Series ${r.id}`, yearBegan: r.year_began ?? null, issueCount: r.issue_count ?? null, note: `Series with Comic Vine ID ${ref.id}` });
+			for (const r of ser.results ?? []) if (!out.has(r.id)) out.set(r.id, { id: r.id, name: r.series ?? r.name ?? `Series ${r.id}`, yearBegan: r.year_began ?? null, issueCount: r.issue_count ?? null, note: `Series with Comic Vine ID ${ref.id}` });
 			const iss = await get<{ results: BaseIssue[] }>('issue', { cv_id: String(ref.id) }, token, f);
-			for (const i of iss.results.slice(0, 3)) await addSeriesById(i.series.id, `Has the issue with Comic Vine ID ${ref.id} (#${i.number})`);
+			for (const i of (iss.results ?? []).slice(0, 3)) await addSeriesById(i.series.id, `Has the issue with Comic Vine ID ${ref.id} (#${i.number})`);
 		}
 		return [...out.values()];
 	}
