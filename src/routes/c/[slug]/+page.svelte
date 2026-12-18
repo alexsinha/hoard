@@ -78,6 +78,9 @@
 		return () => clearInterval(t);
 	});
 
+	// On phones the less-used buttons fold away behind "More".
+	let moreOpen = $state(false);
+
 	function setAll(open: boolean) {
 		walk(groups, (g) => (openState[g.key] = open));
 	}
@@ -144,11 +147,11 @@
 					{#each rows as r (r.id)}
 						<tr>
 							{#each r.cells as cell, i (i)}
-								<td>{#if i === 0}<a href={`/c/${c.slug}/items/${r.id}`}>{r.title}</a>{:else}<span class="clip">{cell}</span>{/if}</td>
+								<td data-label={data.columns[i]?.label} class:blank={i > 0 && (cell === '' || cell === null || cell === undefined)}>{#if i === 0}<a href={`/c/${c.slug}/items/${r.id}`}>{r.title}</a>{:else}<span class="clip">{cell}</span>{/if}</td>
 							{/each}
 							{#if c.style !== 'log'}
-								<td>{#if r.status}<span class={`badge ${r.status}`}>{STATUS_LABELS[r.status]}</span>{/if}</td>
-								<td>{r.quantity}</td>
+								<td class="st">{#if r.status}<span class={`badge ${r.status}`}>{STATUS_LABELS[r.status]}</span>{/if}</td>
+								<td data-label="Qty">{r.quantity}</td>
 							{/if}
 						</tr>
 					{/each}
@@ -165,7 +168,9 @@
 			<p class="eyebrow" style:color={c.color} style="margin: 0">{STYLE_INFO[c.style].label}</p>
 			<h1>{c.name}</h1>
 		</div>
-		<div class="row">
+		<div class="row actions">
+			<button type="button" class="btn more-btn" aria-expanded={moreOpen} onclick={() => (moreOpen = !moreOpen)}>{moreOpen ? 'Fewer' : 'More'} ▾</button>
+			<div class="secondary" class:open={moreOpen}>
 			{#if c.style === 'log' && data.fields.some((f) => f.type === 'date')}<a class="btn" href={`/c/${c.slug}/dashboard`}>Dashboard</a>{/if}
 			{#if data.canEnrich}
 				<form method="POST" action="?/enrich" use:enhance>
@@ -185,6 +190,7 @@
 			<a class="btn" href={`/c/${c.slug}/import`}>Import</a>
 			<a class="btn" href={`/c/${c.slug}/export.csv`}>Export CSV</a>
 			<a class="btn" href={`/c/${c.slug}/settings`} aria-label="Collection settings">⚙ Settings</a>
+			</div>
 			<a class="btn primary" href={`/c/${c.slug}/items/new`}>+ Add</a>
 		</div>
 	</div>
@@ -237,7 +243,7 @@
 				{#if data.status !== 'all'}<input type="hidden" name="status" value={data.status} />{/if}
 				<input type="hidden" name="view" value={data.view} />
 				<label class="sr-only" for="cq">Search this collection</label>
-				<input class="input" id="cq" name="q" value={data.q} placeholder="Filter" style="width: 200px" />
+				<input class="input filter" id="cq" name="q" value={data.q} placeholder="Filter" />
 				<label class="sr-only" for="sort">Sort by</label>
 				<select class="input" id="sort" name="sort" style="width: auto" onchange={(e) => e.currentTarget.form?.requestSubmit()}>
 					{#each data.fields as f (f.key)}
@@ -404,5 +410,28 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 		max-width: 420px;
+	}
+	.filter { width: 200px; }
+	.more-btn { display: none; }
+	.secondary { display: contents; }
+	@media (max-width: 599px) {
+		.actions { width: 100%; flex-wrap: wrap; }
+		.actions .primary { margin-left: auto; }
+		.more-btn { display: inline-flex; }
+		.secondary { display: none; }
+		.secondary.open { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; order: 3; }
+		.filter { width: auto; flex: 1 1 140px; min-width: 0; }
+	}
+	@media (max-width: 767px) {
+		/* Tables become a list: the name on top, the other columns as small labelled values below. */
+		table.data { min-width: 0 !important; table-layout: auto; }
+		table.data colgroup, table.data thead { display: none; }
+		table.data tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+		table.data td { display: block; padding: 0; border: 0; font-size: 13px; color: var(--text-2); max-width: 100%; }
+		table.data td:first-child { flex-basis: 100%; font-size: 15px; color: var(--text); }
+		table.data td:first-child { flex: 1 1 100%; }
+		table.data td[data-label]:not(:first-child)::before { content: attr(data-label) ' '; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+		table.data td.blank { display: none; }
+		table.data .clip { white-space: normal; }
 	}
 </style>

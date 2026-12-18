@@ -5,12 +5,23 @@
 	import favicon from '$lib/assets/favicon.svg';
 	import Logo from '$lib/components/Logo.svelte';
 	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
 
 	let { data, children } = $props();
 	// svelte-ignore state_referenced_locally
 	let collapsed = $state(data.navCollapsed);
 	const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
+	// Phones and folded foldables (under 600px) get a top bar and a slide-out menu; unfolded foldables and
+	// tablets (600-1024px) get the icon rail, which slides open over the page. Wider screens keep the
+	// sidebar, collapsible as before.
+	let drawer = $state(false);
+	afterNavigate(() => (drawer = false));
+	const small = () => matchMedia('(max-width: 1024px)').matches;
 	function toggle() {
+		if (small()) {
+			drawer = !drawer;
+			return;
+		}
 		collapsed = !collapsed;
 		document.cookie = `hoard_nav=${collapsed ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
 	}
@@ -27,12 +38,23 @@
 {/snippet}
 
 {#if data.user}
-	<div class="shell" class:collapsed>
+	<div class="shell" class:collapsed class:drawer>
+		<header class="mbar">
+			<button class="collapse" onclick={() => (drawer = true)} aria-label="Open menu" aria-expanded={drawer}>{@render icon('M4 7h16M4 12h16M4 17h16')}</button>
+			<a class="brand" href="/" title="Hoard home"><Logo /> <span>Hoard</span></a>
+			<a class="collapse" href="/releases" aria-label={`New releases${data.newReleases ? ` (${data.newReleases})` : ''}`}>
+				{@render icon('M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0')}{#if data.newReleases}<span class="dot-count">{data.newReleases}</span>{/if}
+			</a>
+		</header>
+		{#if drawer}<button class="scrim" aria-label="Close menu" onclick={() => (drawer = false)}></button>{/if}
 		<nav aria-label="Main">
 			<div class="top">
 				<a class="brand" href="/" title="Hoard home"><Logo /> <span class="label">Hoard</span></a>
-				<button class="collapse" onclick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} title={collapsed ? 'Expand menu' : 'Collapse menu'}>
+				<button class="collapse wide-only" onclick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} title={collapsed ? 'Expand menu' : 'Collapse menu'}>
 					{@render icon(collapsed ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6')}
+				</button>
+				<button class="collapse rail-only" onclick={toggle} aria-expanded={drawer} aria-label={drawer ? 'Close menu' : 'Open menu'} title={drawer ? 'Close menu' : 'Open menu'}>
+					{@render icon(drawer ? 'M6 6l12 12M18 6L6 18' : 'M9 6l6 6-6 6')}
 				</button>
 			</div>
 			<a class="nav" class:on={active('/')} href="/" title="Home">{@render icon('M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z')}<span class="label">Home</span></a>
@@ -44,7 +66,7 @@
 				{/if}
 			</div>
 			{#each data.collections as c, i (c.slug)}
-				{#if reordering && !collapsed}
+				{#if reordering && (!collapsed || drawer)}
 					<div class="nav moving">
 						<span class="cic"><CollectionIcon icon={c.icon} color={c.color} size={18} /></span><span class="label">{c.name}</span>
 						<form method="POST" action="/collections/order?/move" use:enhance class="arrows">
@@ -204,6 +226,9 @@
 		justify-content: center;
 		padding: 8px 0;
 	}
+	.collapsed .group > * {
+		display: none;
+	}
 	.collapsed .group {
 		display: block;
 		height: 1px;
@@ -220,18 +245,153 @@
 	.search {
 		margin-bottom: 28px;
 	}
-	@media (max-width: 720px) {
-		nav,
-		.collapsed nav {
-			max-width: none;
-			flex-basis: 100%;
+	.mbar,
+	.rail-only,
+	.scrim {
+		display: none;
+	}
+	.dot-count {
+		position: absolute;
+		top: -4px;
+		right: -4px;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: #fff;
+		font-size: 11px;
+		line-height: 18px;
+		text-align: center;
+	}
+	.scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		border: 0;
+		background: rgb(5 6 20 / 0.6);
+	}
+	/* Small screens: the open menu is a panel over the page, with names showing. */
+	@media (max-width: 1024px) {
+		.wide-only {
+			display: none;
 		}
-		.collapsed nav .nav:not(.on),
-		.collapsed nav .foot {
+		.rail-only,
+		.drawer .scrim {
+			display: grid;
+		}
+		.drawer nav {
+			position: fixed;
+			z-index: 50;
+			inset: 0 auto 0 0;
+			width: min(300px, 86vw);
+			max-width: none;
+			height: auto;
+			padding: 20px 12px calc(20px + env(safe-area-inset-bottom));
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			box-shadow: 0 0 40px rgb(0 0 0 / 0.5);
+		}
+		.drawer nav .label {
+			display: revert;
+		}
+		.drawer nav .count.label {
+			display: inline-block;
+		}
+		.drawer nav .group > * {
+			display: revert;
+		}
+		.drawer nav .group {
+			display: flex;
+			height: auto;
+			margin: 16px 12px 6px;
+			background: none;
+			font-size: inherit;
+		}
+		.drawer nav .top {
+			flex-direction: row;
+		}
+		.drawer nav .brand {
+			padding: 0 8px;
+		}
+		.drawer nav .nav {
+			justify-content: flex-start;
+			padding: 8px 12px;
+		}
+	}
+	/* Unfolded foldables and tablets: the icon rail, whatever the saved setting. */
+	@media (min-width: 600px) and (max-width: 1024px) {
+		nav {
+			position: sticky;
+			top: 0;
+			height: 100vh;
+			flex: 0 0 68px;
+			max-width: 68px;
+			padding: 20px 10px;
+			overflow-y: auto;
+		}
+		.shell:not(.drawer) nav .label {
+			display: none;
+		}
+		.shell:not(.drawer) .top {
+			flex-direction: column;
+			gap: 12px;
+		}
+		.shell:not(.drawer) .brand {
+			padding: 0;
+		}
+		.shell:not(.drawer) nav .nav {
+			justify-content: center;
+			padding: 8px 0;
+		}
+		.shell:not(.drawer) nav .group > * {
+			display: none;
+		}
+		.shell:not(.drawer) nav .group {
+			display: block;
+			height: 1px;
+			margin: 10px 4px;
+			background: var(--border);
+			font-size: 0;
+		}
+		main {
+			padding: 24px 24px 56px;
+		}
+	}
+	/* Phones and folded foldables: a top bar, and the menu slides out from the left. */
+	@media (max-width: 599px) {
+		.shell {
+			display: block;
+		}
+		.mbar {
+			position: sticky;
+			top: 0;
+			z-index: 30;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+			background: var(--nav);
+			border-bottom: 1px solid var(--border);
+		}
+		.mbar .brand {
+			font-size: 19px;
+			padding: 0;
+		}
+		.mbar .collapse {
+			position: relative;
+			width: 42px;
+			height: 42px;
+		}
+		.shell:not(.drawer) nav {
 			display: none;
 		}
 		main {
-			padding: 20px 16px 48px;
+			padding: 16px 14px calc(48px + env(safe-area-inset-bottom));
+		}
+		.search {
+			margin-bottom: 18px;
 		}
 	}
 </style>
