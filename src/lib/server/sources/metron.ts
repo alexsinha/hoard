@@ -121,8 +121,42 @@ async function withTypes(issues: BaseIssue[], want: FormatFilter, token: string,
 	return out;
 }
 
+/**
+ * A search that is really an ID: "metron 8335" (or just "8335"), "cv 731978", "comic vine 731978",
+ * or a pasted Comic Vine link. These skip the collection's format and series limits.
+ */
+export function parseId(q: string): { kind: 'metron' | 'cv'; id: number } | null {
+	const t = q.trim();
+	let m = t.match(/comicvine\.gamespot\.com\/.*?\/40(?:00|50)-(\d+)/i);
+	if (m) return { kind: 'cv', id: Number(m[1]) };
+	m = t.match(/^(?:cv|comic\s*vine)\s*(?:id)?\s*[:#]?\s*(\d+)$/i);
+	if (m) return { kind: 'cv', id: Number(m[1]) };
+	m = t.match(/^(?:metron|m)?\s*(?:id)?\s*[:#]?\s*(\d+)$/i);
+	if (m) return { kind: 'metron', id: Number(m[1]) };
+	return null;
+}
+
+async function byId(ref: { kind: 'metron' | 'cv'; id: number }, token: string, f: Fetch): Promise<SourceResult[]> {
+	let issues: BaseIssue[];
+	if (ref.kind === 'metron') {
+		try {
+			const j = await get<Omit<BaseIssue, 'series'> & { series: { id: number; name: string; volume?: number; year_began?: number } | null }>(`issue/${ref.id}`, {}, token, f);
+			const sr = j.series;
+			issues = sr ? [{ ...j, series: { id: sr.id, name: sr.name, volume: sr.volume ?? 1, year_began: sr.year_began ?? 0 } }] : [];
+		} catch (e) {
+			if (e instanceof SourceError && /no record/.test(e.message)) return [];
+			throw e;
+		}
+	} else issues = (await get<{ results: BaseIssue[] }>('issue', { cv_id: String(ref.id) }, token, f)).results;
+	const out: SourceResult[] = [];
+	for (const i of issues.slice(0, 5)) out.push(toResult(i, await seriesType(i.series.id, token, f)));
+	return out;
+}
+
 /** "Hellboy 3" looks for issue 3 of series named like Hellboy. */
 export async function search(q: string, token: string, want: FormatFilter, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT): Promise<SourceResult[]> {
+	const ref = parseId(q);
+	if (ref) return byId(ref, token, f);
 	const m = q.trim().match(/^(.*?)\s*#?(\d+[A-Za-z]?)?$/);
 	const params: Record<string, string> = { series_name: (m?.[1] || q).trim() };
 	if (m?.[2]) params.number = m[2];
@@ -183,6 +217,21 @@ export interface SeriesHit {
 
 /** Series whose names contain `q`, optionally only from one publisher. */
 export async function searchSeries(q: string, publisher: string, token: string, f: Fetch = fetch, limit: SeriesLimit = NO_LIMIT): Promise<SeriesHit[]> {
+	// An ID finds that one series, whatever the collection's limits say.
+	const ref = parseId(q);
+	if (ref) {
+		if (ref.kind === 'metron') {
+			try {
+				const s = await seriesInfo(ref.id, token, f);
+				return [{ id: s.id, name: s.displayName, yearBegan: s.yearBegan, issueCount: s.issueCount }];
+			} catch (e) {
+				if (e instanceof SourceError && /no record/.test(e.message)) return [];
+				throw e;
+			}
+		}
+		const data = await get<{ results: { id: number; series?: string; name?: string; year_began?: number; issue_count?: number }[] }>('series', { cv_id: String(ref.id) }, token, f);
+		return data.results.map((r) => ({ id: r.id, name: r.series ?? r.name ?? `Series ${r.id}`, yearBegan: r.year_began ?? null, issueCount: r.issue_count ?? null }));
+	}
 	// One search per allowed publisher (or the one picked), merged; names must hold the collection's text.
 	const pubs = publisher.trim() ? [publisher.trim()] : limit.publishers.length ? limit.publishers : [''];
 	type Row = { id: number; series?: string; display_name?: string; name?: string; year_began?: number; issue_count?: number };

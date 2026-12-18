@@ -1,7 +1,19 @@
 <script lang="ts">
 	import ItemForm from '$lib/components/ItemForm.svelte';
 	import { formatValue, itemTitle, STATUS_LABELS } from '$lib/types';
+	import { afterNavigate } from '$app/navigation';
 	let { data, form } = $props();
+	// Came here from the collection? Then "back" returns to it as you left it: same groups open, same scroll.
+	let cameFromList = $state(false);
+	afterNavigate(({ from }) => {
+		if (from?.url.pathname === `/c/${data.collection.slug}`) cameFromList = true;
+	});
+	const back = (e: MouseEvent) => {
+		if (cameFromList && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+			e.preventDefault();
+			history.back();
+		}
+	};
 	const title = $derived(itemTitle(data.fields, data.item));
 	// Every filled-in field except the one used as the title, shown read-only: short ones in a grid,
 	// then the ones set to their own row, each in the collection's field order.
@@ -18,7 +30,7 @@
 <svelte:head><title>{title} · Hoard</title></svelte:head>
 
 <div class="stack" style="max-width: 860px">
-	<p class="small"><a href={`/c/${data.collection.slug}`}>← {data.collection.name}</a></p>
+	<p class="small"><a href={`/c/${data.collection.slug}`} onclick={back}>← {data.collection.name}</a></p>
 	{#if form?.saved}<p class="notice" role="status">Saved.</p>{/if}
 	{#if data.photoError}<p class="error" role="alert">{data.photoError}</p>{/if}
 

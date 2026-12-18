@@ -216,3 +216,32 @@ describe('item page layout', () => {
 		expect(byKey()).toMatchObject({ story_title: 'row', writer: 'hidden' });
 	});
 });
+
+describe('lookup by ID', () => {
+	it('reads Metron and Comic Vine IDs', () => {
+		expect(metron.parseId('8335')).toEqual({ kind: 'metron', id: 8335 });
+		expect(metron.parseId('Metron: 8335')).toEqual({ kind: 'metron', id: 8335 });
+		expect(metron.parseId('cv 731978')).toEqual({ kind: 'cv', id: 731978 });
+		expect(metron.parseId('Comic Vine #731978')).toEqual({ kind: 'cv', id: 731978 });
+		expect(metron.parseId('https://comicvine.gamespot.com/star-wars-1/4000-731978/')).toEqual({ kind: 'cv', id: 731978 });
+		expect(metron.parseId('Star Wars 1')).toBeNull();
+	});
+
+	it('finds an issue by ID even when the collection limits would hide it', async () => {
+		const calls: string[] = [];
+		const f = (async (input: string | URL | Request) => {
+			const u = new URL(String(input));
+			calls.push(u.pathname + u.search);
+			if (u.pathname === '/api/issue/8335/') return Response.json({ id: 8335, number: '1', cover_date: '1977-07-01', series: { id: 1, name: 'Star Wars', year_began: 1977 } });
+			if (u.pathname === '/api/issue/') return Response.json({ results: [{ id: 8335, number: '1', cover_date: '1977-07-01', series: { id: 1, name: 'Star Wars', volume: 1, year_began: 1977 } }] });
+			if (u.pathname === '/api/series/') return Response.json({ results: [{ id: 1, series: 'Star Wars (1977)', year_began: 1977, issue_count: 107 }] });
+			return Response.json({ id: 1, name: 'Star Wars', publisher: { name: 'Marvel' }, series_type: { name: 'Trade Paperback' }, year_began: 1977, issue_count: 107 });
+		}) as typeof fetch;
+		const limit = { contains: 'Hellboy', publishers: ['Dark Horse'], sinceYear: 2015 };
+		expect((await metron.search('metron 8335', 'k', 'single', f, limit)).map((r) => r.sourceId)).toEqual(['8335']);
+		expect((await metron.search('cv 731978', 'k', 'single', f, limit)).map((r) => r.sourceId)).toEqual(['8335']);
+		expect(calls).toContain('/api/issue/?cv_id=731978');
+		expect((await metron.searchSeries('metron 1', '', 'k', f, limit)).map((s) => s.id)).toEqual([1]);
+		expect((await metron.searchSeries('cv 2000', 'Marvel', 'k', f, limit)).map((s) => s.name)).toEqual(['Star Wars (1977)']);
+	});
+});

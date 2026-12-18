@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { browser } from '$app/environment';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { STATUS_LABELS, STYLE_INFO, type Status } from '$lib/types';
@@ -37,7 +38,29 @@
 	});
 	const count = (n: number) => `${n} ${n === 1 ? data.noun[0] : data.noun[1]}`;
 	// The first group starts open, with all its sub-groups; the rest start collapsed.
-	let openState = $state<Record<string, boolean>>({});
+	// Which groups are open is kept for the browser tab, so coming back from an item finds them as you left them.
+	const storeKey = (slug: string) => `hoard:open:${slug}`;
+	const loadOpen = (slug: string): Record<string, boolean> => {
+		if (!browser) return {};
+		try {
+			return JSON.parse(sessionStorage.getItem(storeKey(slug)) ?? '{}');
+		} catch {
+			return {};
+		}
+	};
+	const firstSlug = (() => data.collection.slug)();
+	let openSlug = firstSlug;
+	let openState = $state<Record<string, boolean>>(loadOpen(firstSlug));
+	$effect.pre(() => {
+		if (c.slug !== openSlug) {
+			openSlug = c.slug;
+			openState = loadOpen(c.slug);
+		}
+	});
+	$effect(() => {
+		const json = JSON.stringify(openState);
+		if (browser) sessionStorage.setItem(storeKey(openSlug), json);
+	});
 	// Calls fn for every group; `inFirst` is true for the first top-level group and everything inside it.
 	const walk = (gs: Group[], fn: (g: Group, inFirst: boolean) => void, top = true, parentFirst = false) =>
 		gs.forEach((g, i) => {

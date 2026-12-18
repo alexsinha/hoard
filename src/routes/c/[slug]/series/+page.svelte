@@ -21,7 +21,7 @@
 	<h1>Add a series</h1>
 	<p class="muted">Find a series on Metron, then add every issue and tick the ones you have.</p>
 
-	{#if limitText}
+	{#if limitText && !/^\s*(?:metron|m|cv|comic\s*vine)?\s*(?:id)?\s*[:#]?\s*\d+\s*$/i.test(data.q) && !/comicvine\./i.test(data.q)}
 		<p class="small muted">Only showing series {limitText}. Change this in <a href={`/c/${c.slug}/settings#lookups`}>collection settings</a>.</p>
 	{/if}
 
@@ -31,8 +31,8 @@
 
 	<form method="GET" class="card search">
 		<div class="field grow">
-			<label for="q">Series name</label>
-			<input class="input" id="q" name="q" value={data.q} placeholder="e.g. Star Wars, Hellboy" required disabled={!data.hasKey} />
+			<label for="q">Series name or ID</label>
+			<input class="input" id="q" name="q" value={data.q} placeholder="e.g. Star Wars, Hellboy, or an ID: metron 1234, cv 5678" required disabled={!data.hasKey} />
 		</div>
 		<div class="field">
 			<label for="publisher">Publisher</label>

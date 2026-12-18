@@ -14,7 +14,7 @@
 		<section class="card stack">
 			<form method="GET" class="lookup" role="search">
 				<label class="sr-only" for="q">Look up on {data.lookup.name}</label>
-				<input class="input" id="q" name="q" value={data.q} placeholder={`Look up on ${data.lookup.name}, e.g. ${data.lookup.source === 'tmdb' ? 'Alien 1979' : data.lookup.source === 'metron' ? 'Hellboy 3' : 'Thrawn'}`} disabled={!data.lookup.hasKey} />
+				<input class="input" id="q" name="q" value={data.q} placeholder={`Look up on ${data.lookup.name}, e.g. ${data.lookup.source === 'tmdb' ? 'Alien 1979' : data.lookup.source === 'metron' ? 'Hellboy 3, metron 8335 or cv 731978' : 'Thrawn'}`} disabled={!data.lookup.hasKey} />
 				<button class="btn primary" disabled={!data.lookup.hasKey}>Look up</button>
 			</form>
 			{#if !data.lookup.hasKey}
