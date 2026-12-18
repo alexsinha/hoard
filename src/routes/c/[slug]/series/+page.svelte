@@ -58,6 +58,7 @@
 							<label class="pick" title={`Add ${s.name}`}><input type="checkbox" name="series" value={s.id} bind:group={picked} /><span class="sr-only">Add {s.name}</span></label>
 							<a href={`/c/${c.slug}/series/${s.id}`}>
 								<strong>{s.name}</strong>
+								{#if s.note}<span class="small" style="color: var(--accent-text)">{s.note}</span>{/if}
 								<span class="small muted">{[s.issueCount !== null ? `${s.issueCount} issues` : '', 'See issues →'].filter(Boolean).join(' · ')}</span>
 							</a>
 						</li>

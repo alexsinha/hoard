@@ -236,6 +236,8 @@ export interface SeriesHit {
 	name: string;
 	yearBegan: number | null;
 	issueCount: number | null;
+	/** Why an ID search offered it. */
+	note?: string;
 }
 
 /** Series whose names contain `q`, optionally only from one publisher. */
@@ -243,17 +245,35 @@ export async function searchSeries(q: string, publisher: string, token: string, 
 	// An ID finds that one series, whatever the collection's limits say.
 	const ref = parseId(q);
 	if (ref) {
+		// The ID could be a series' or one of its issues' (the Metron ID on a comic's page is the issue's),
+		// so try both and offer whatever turns up.
+		const out = new Map<number, SeriesHit>();
+		const missing = (e: unknown) => e instanceof SourceError && /no record/.test(e.message);
+		const addSeriesById = async (id: number, note: string) => {
+			if (out.has(id)) return;
+			const si = await seriesInfo(id, token, f);
+			out.set(id, { id: si.id, name: si.displayName, yearBegan: si.yearBegan, issueCount: si.issueCount, note });
+		};
 		if (ref.kind === 'metron') {
 			try {
-				const s = await seriesInfo(ref.id, token, f);
-				return [{ id: s.id, name: s.displayName, yearBegan: s.yearBegan, issueCount: s.issueCount }];
+				await addSeriesById(ref.id, `Series with Metron ID ${ref.id}`);
 			} catch (e) {
-				if (e instanceof SourceError && /no record/.test(e.message)) return [];
-				throw e;
+				if (!missing(e)) throw e;
 			}
+			try {
+				const i = await get<{ number?: string; series?: { id: number } | null }>(`issue/${ref.id}`, {}, token, f);
+				if (i.series?.id) await addSeriesById(i.series.id, `Has the issue with Metron ID ${ref.id}${i.number ? ` (#${i.number})` : ''}`);
+			} catch (e) {
+				if (!missing(e)) throw e;
+			}
+		} else {
+			type Row = { id: number; series?: string; name?: string; year_began?: number; issue_count?: number };
+			const ser = await get<{ results: Row[] }>('series', { cv_id: String(ref.id) }, token, f);
+			for (const r of ser.results) out.set(r.id, { id: r.id, name: r.series ?? r.name ?? `Series ${r.id}`, yearBegan: r.year_began ?? null, issueCount: r.issue_count ?? null, note: `Series with Comic Vine ID ${ref.id}` });
+			const iss = await get<{ results: BaseIssue[] }>('issue', { cv_id: String(ref.id) }, token, f);
+			for (const i of iss.results.slice(0, 3)) await addSeriesById(i.series.id, `Has the issue with Comic Vine ID ${ref.id} (#${i.number})`);
 		}
-		const data = await get<{ results: { id: number; series?: string; name?: string; year_began?: number; issue_count?: number }[] }>('series', { cv_id: String(ref.id) }, token, f);
-		return data.results.map((r) => ({ id: r.id, name: r.series ?? r.name ?? `Series ${r.id}`, yearBegan: r.year_began ?? null, issueCount: r.issue_count ?? null }));
+		return [...out.values()];
 	}
 	// One search per allowed publisher (or the one picked), merged; names must hold the collection's text.
 	const pubs = publisher.trim() ? [publisher.trim()] : limit.publishers.length ? limit.publishers : [''];

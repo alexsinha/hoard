@@ -298,3 +298,16 @@ describe('search by writer', () => {
 		expect(calls).toContain('/api/issue/?creator_id=11&series_name=Star+Wars&number=1&page=1');
 	});
 });
+
+describe('series ID search', () => {
+	it('finds the series from an issue ID, as shown on a comic page', async () => {
+		const f = (async (input: string | URL | Request) => {
+			const u = new URL(String(input));
+			if (u.pathname === '/api/series/8335/') return new Response('no', { status: 404 });
+			if (u.pathname === '/api/issue/8335/') return Response.json({ id: 8335, number: '1', series: { id: 7, name: 'Star Wars' } });
+			return Response.json({ id: 7, name: 'Star Wars', display_name: 'Star Wars (2020)', publisher: { name: 'Marvel' }, series_type: { name: 'Ongoing Series' }, year_began: 2020, issue_count: 50 });
+		}) as typeof fetch;
+		const hits = await metron.searchSeries('8335', '', 'k', f);
+		expect(hits).toEqual([expect.objectContaining({ id: 7, name: 'Star Wars (2020)', note: 'Has the issue with Metron ID 8335 (#1)' })]);
+	});
+});
