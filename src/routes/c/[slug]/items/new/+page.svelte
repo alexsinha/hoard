@@ -34,14 +34,18 @@
 						<li>
 							<a href={`${base}?q=${encodeURIComponent(data.q)}${data.writer ? `&writer=${encodeURIComponent(data.writer)}` : ''}&pick=${encodeURIComponent(r.sourceId)}`}>
 								{#if r.coverUrl}<img src={r.coverUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<span class="nocover"></span>{/if}
-								<span><strong>{r.title}</strong><br /><span class="small muted">{r.format} · {r.subtitle}</span></span>
+								<span><strong>{r.title}</strong><br /><span class="small muted">{r.format} · {r.subtitle}</span>{#if r.existing}<br /><span class="badge have">Already in your collection</span>{/if}</span>
 							</a>
 						</li>
 					{/each}
 				</ul>
 			{/if}
 			{#if data.picked}
-				<p class="notice">Filled in from {data.lookup.name}: <strong>{data.picked.title}</strong>. Check it over, then save. <a href={base}>Start over</a></p>
+				{#if data.picked.existing}
+					<p class="notice" role="alert"><strong>{data.picked.title}</strong> is already in this collection. <a href={`/c/${data.collection.slug}/items/${data.picked.existing}`}>Open it</a> to change it, or save below to add a second copy.</p>
+				{:else}
+					<p class="notice">Filled in from {data.lookup.name}: <strong>{data.picked.title}</strong>. Check it over, then save. <a href={base}>Start over</a></p>
+				{/if}
 			{/if}
 		</section>
 	{/if}

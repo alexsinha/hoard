@@ -5,6 +5,11 @@ import { readItemForm } from '$lib/server/forms';
 import { savePhoto } from '$lib/server/photos';
 import { SOURCE_INFO, SourceError, downloadCover, search, sourceFor, tokenFor, type SourceResult } from '$lib/server/sources';
 import { getRelease, setReleaseState } from '$lib/server/releases';
+import { getDb } from '$lib/server/db';
+
+/** The item already in the collection for a lookup result, if any, so you don't add it twice. */
+const existingFor = (collectionId: number, source: string, sourceId: string) =>
+	(getDb().prepare('SELECT id FROM items WHERE collection_id = ? AND source = ? AND source_id = ? LIMIT 1').get(collectionId, source, sourceId) as { id: number } | undefined)?.id ?? null;
 import type { Field } from '$lib/types';
 
 const safeJson = (s: string): Record<string, unknown> => {
@@ -72,14 +77,15 @@ export const load: PageServerLoad = async ({ url, parent }) => {
 		lookup,
 		q,
 		writer,
-		results: picked ? [] : results,
+		results: picked ? [] : results.map((r) => ({ ...r, existing: existingFor(collection.id, r.source, r.sourceId) })),
 		lookupError,
 		picked: picked && {
 			source: picked.source,
 			sourceId: picked.sourceId,
 			title: picked.title,
 			coverUrl: picked.coverUrl,
-			values: prefillFrom(picked, fields)
+			values: prefillFrom(picked, fields),
+			existing: existingFor(collection.id, picked.source, picked.sourceId)
 		},
 		releaseId: picked && fromRelease ? fromRelease : null
 	};
